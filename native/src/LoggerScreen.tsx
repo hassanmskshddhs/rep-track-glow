@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
+  AppState,
   Easing,
   KeyboardAvoidingView,
   Modal,
@@ -45,6 +46,7 @@ import {
   updateCustomDay,
 } from "./data";
 import { EXERCISE_DB } from "./exercises";
+import { cancelRestDone, hideWorkoutActive, scheduleRestDone, showWorkoutActive } from "./notifications";
 
 type SetKind = "N" | "W" | "D" | "F";
 type SetRow = { weight: string; reps: string; done?: boolean; kind?: SetKind };
@@ -353,7 +355,10 @@ export function LoggerScreen({
     return true;
   });
   const [saving, setSaving] = useState(false);
-  const startRef = useRef(Date.now());
+  // The clock only runs once the workout is actually started. Opening a split
+  // used to start it, which counted minutes he never trained.
+  const [started, setStarted] = useState(false);
+  const startRef = useRef<number | null>(null);
 
   // Load per-exercise history insights and saved notes.
   useEffect(() => {
@@ -447,6 +452,7 @@ export function LoggerScreen({
           }
           if (parsed.startedAt && parsed.startedAt < Date.now()) {
             startRef.current = parsed.startedAt;
+            setStarted(true);
             setElapsed(Math.floor((Date.now() - parsed.startedAt) / 1000));
           }
         }
@@ -472,13 +478,28 @@ export function LoggerScreen({
     ).catch(() => {});
   }, [state, hydrated, draftKey]);
 
-  // Session timer.
+  // Session timer - idle until the workout is started.
   useEffect(() => {
-    const t = setInterval(() => {
-      setElapsed(Math.floor((Date.now() - startRef.current) / 1000));
-    }, 1000);
+    if (!started) return;
+    const tick = () => {
+      const from = startRef.current;
+      if (from == null) return;
+      setElapsed(Math.floor((Date.now() - from) / 1000));
+    };
+    tick();
+    const t = setInterval(tick, 1000);
     return () => clearInterval(t);
-  }, []);
+  }, [started]);
+
+  const beginWorkout = () => {
+    if (startRef.current != null) return;
+    const now = Date.now();
+    startRef.current = now;
+    setStarted(true);
+    setElapsed(0);
+    haptic(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium));
+    void showWorkoutActive(day.name, now);
+  };
 
   const update = (ex: string, idx: number, field: keyof SetRow, value: string | SetKind) => {
     const cleaned =
@@ -500,6 +521,9 @@ export function LoggerScreen({
       };
     });
     if (marking) {
+      // Logging the first set is a start too - it just starts the clock now
+      // instead of when the split was opened.
+      if (startRef.current == null) beginWorkout();
       haptic(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium));
       // In a superset chain, rest only starts after the last linked exercise.
       if (links[ex] && exercises.indexOf(ex) < exercises.length - 1) return;
@@ -522,6 +546,26 @@ export function LoggerScreen({
       return next;
     });
   };
+
+  // While the app is away the rest alert lives in the notification shade, so
+  // the timer still reaches him with the screen off. In the foreground the
+  // in-app bar already covers it, so nothing is posted.
+  useEffect(() => {
+    if (!restDeadline) return;
+    const post = () => {
+      const seconds = Math.ceil((restDeadline - Date.now()) / 1000);
+      if (seconds > 0) void scheduleRestDone(seconds, restFor);
+    };
+    if (AppState.currentState !== "active") post();
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") void cancelRestDone();
+      else post();
+    });
+    return () => {
+      sub.remove();
+      void cancelRestDone();
+    };
+  }, [restDeadline, restFor]);
 
   useEffect(() => {
     if (!restDeadline) return;
@@ -616,8 +660,11 @@ export function LoggerScreen({
 
   const doReset = async () => {
     setState(emptyState());
-    startRef.current = Date.now();
+    startRef.current = null;
+    setStarted(false);
     setElapsed(0);
+    void hideWorkoutActive();
+    void cancelRestDone();
     try {
       await AsyncStorage.removeItem(draftKey);
     } catch {
@@ -649,6 +696,8 @@ export function LoggerScreen({
     try {
       await saveWorkoutSession(userId, day.id, day.name, rows);
       await AsyncStorage.removeItem(draftKey).catch(() => {});
+      void hideWorkoutActive();
+      void cancelRestDone();
       setReviewOpen(false);
       const totalVolume = rows.reduce((a, r) => a + (r.weight ?? 0) * (r.reps ?? 0), 0);
       const totalReps = rows.reduce((a, r) => a + (r.reps ?? 0), 0);
@@ -707,12 +756,25 @@ export function LoggerScreen({
       style={styles.screen}
     >
       <View style={styles.topBar}>
-        <Pressable onPress={() => (onHide ? onHide(startRef.current) : onBack())} hitSlop={12}>
+        <Pressable
+          onPress={() => (onHide ? onHide(startRef.current ?? 0) : onBack())}
+          hitSlop={12}
+        >
           <Text style={styles.backText}>← All workouts</Text>
         </Pressable>
-        <Text style={styles.timer}>{formatClock(elapsed)}</Text>
+        {started ? (
+          <Text style={styles.timer}>{formatClock(elapsed)}</Text>
+        ) : (
+          <Pressable onPress={beginWorkout} style={styles.startPill} hitSlop={8}>
+            <Text style={styles.startPillText}>Start workout</Text>
+          </Pressable>
+        )}
       </View>
-      <Text style={styles.eyebrow}>FOCUS MODE · DRAFTS STAY ON THIS DEVICE</Text>
+      <Text style={styles.eyebrow}>
+        {started
+          ? "FOCUS MODE · DRAFTS STAY ON THIS DEVICE"
+          : "TIMER PAUSED · STARTS WHEN YOU TAP START"}
+      </Text>
       <Text style={styles.title}>{day.name}</Text>
 
       <ScrollView contentContainerStyle={styles.scroll}>
@@ -1352,6 +1414,13 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     fontVariant: ["tabular-nums"],
   },
+  startPill: {
+    backgroundColor: colors.primary,
+    borderRadius: 999,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  startPillText: { color: colors.primaryForeground, fontSize: 13, fontWeight: "800" },
   eyebrow: {
     color: colors.mutedForeground,
     fontSize: 10,
