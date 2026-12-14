@@ -76,6 +76,7 @@ const AnimatedPressableBase = Animated.createAnimatedComponent(Pressable);
 // everything you touch responds with a quick scale animation.
 export function AnimatedPressable({
   onPress,
+  onLongPress,
   disabled,
   style,
   children,
@@ -83,6 +84,7 @@ export function AnimatedPressable({
   hitSlop,
 }: {
   onPress?: () => void;
+  onLongPress?: () => void;
   disabled?: boolean;
   style?: object | object[];
   children: React.ReactNode;
@@ -100,6 +102,7 @@ export function AnimatedPressable({
   return (
     <AnimatedPressableBase
       onPress={onPress}
+      onLongPress={onLongPress}
       onPressIn={pressIn}
       onPressOut={pressOut}
       disabled={disabled}

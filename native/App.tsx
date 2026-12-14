@@ -25,6 +25,7 @@ import { supabase } from "./src/supabase";
 import { AnimatedPressable, colors, haptic, PrimaryButton, RiseIn, Wordmark } from "./src/ui";
 import * as Haptics from "expo-haptics";
 import { TrainScreen } from "./src/TrainScreen";
+import { primeNotifications } from "./src/notifications";
 import { LoggerScreen } from "./src/LoggerScreen";
 import { HistoryScreen } from "./src/HistoryScreen";
 import { ProgressScreen } from "./src/ProgressScreen";
@@ -439,6 +440,9 @@ function AppInner() {
       setOnboarded(null);
       return;
     }
+    // Ask for notification permission while the app is open, so the first rest
+    // timer already has it instead of interrupting a set later.
+    void primeNotifications();
     AsyncStorage.getItem(`ironlog:onboarded:${session.user.id}`)
       .then((v) => setOnboarded(v === "1"))
       .catch(() => setOnboarded(true));
@@ -480,7 +484,7 @@ function AppInner() {
             setHiddenStartedAt(null);
           }}
           onHide={(startedAt) => {
-            setHiddenStartedAt(startedAt);
+            setHiddenStartedAt(startedAt > 0 ? startedAt : null);
             setLoggerHidden(true);
           }}
         />
@@ -491,12 +495,10 @@ function AppInner() {
             {tab === "train" ? (
             <TrainScreen
               session={session}
-              onSignOut={() => {
-                setActiveDay(null);
-                void supabase.auth.signOut();
-              }}
               onOpenDay={(d) => setActiveDay(d)}
               onOpenCoach={() => setCoachOpen(true)}
+              onNewSplit={() => setEditingSplit("new")}
+              onEditSplit={(d) => setEditingSplit(d)}
             />
           ) : tab === "plan" ? (
             <PlanScreen
@@ -527,14 +529,18 @@ function AppInner() {
               <View style={bannerStyles.pulse} />
               <View style={{ flex: 1 }}>
                 <Text style={bannerStyles.title} numberOfLines={1}>
-                  {activeDay.name} in progress
+                  {hiddenStartedAt ? `${activeDay.name} in progress` : `${activeDay.name} is open`}
                 </Text>
-                <Text style={bannerStyles.sub}>Your sets are saved - tap to resume</Text>
+                <Text style={bannerStyles.sub}>
+                  {hiddenStartedAt ? "Your sets are saved - tap to resume" : "Timer not started - tap to start"}
+                </Text>
               </View>
-              <Text style={bannerStyles.time}>
-                {String(Math.floor(hiddenElapsed / 60)).padStart(2, "0")}:
-                {String(hiddenElapsed % 60).padStart(2, "0")}
-              </Text>
+              {hiddenStartedAt ? (
+                <Text style={bannerStyles.time}>
+                  {String(Math.floor(hiddenElapsed / 60)).padStart(2, "0")}:
+                  {String(hiddenElapsed % 60).padStart(2, "0")}
+                </Text>
+              ) : null}
             </Pressable>
           ) : null}
           <TabBar tab={tab} onChange={setTab} />

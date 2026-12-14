@@ -149,7 +149,11 @@ export function PlanScreen({
                   const muscles = s.muscle_groups ?? [];
                   return (
                     <View key={s.id} style={styles.routineRow}>
-                      <AnimatedPressable style={styles.routineMain} onPress={() => onOpenDay(s)}>
+                      <AnimatedPressable
+                        style={styles.routineMain}
+                        onPress={() => onOpenDay(s)}
+                        onLongPress={() => setMenuFor(s)}
+                      >
                         <View
                           style={[
                             styles.accentBar,

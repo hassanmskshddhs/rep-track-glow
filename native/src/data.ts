@@ -121,7 +121,9 @@ async function getLocalDays(): Promise<CustomDay[]> {
     const raw = await AsyncStorage.getItem(LOCAL_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      // An empty array is a real state (every split deleted) - only a missing
+      // key falls back to the starter routines.
+      if (Array.isArray(parsed)) return parsed;
     }
   } catch {
     /* fall through */
@@ -521,6 +523,23 @@ export function getSplitAccent(
 }
 
 export async function deleteCustomDay(id: string, userId: string): Promise<void> {
+  // getCustomDays merges the device cache back in on every load, so a delete
+  // that only hits the server resurrects the split on the next refresh.
+  try {
+    const local = await getLocalDays();
+    await AsyncStorage.setItem(
+      LOCAL_KEY,
+      JSON.stringify(local.filter((d) => d.id !== id)),
+    );
+  } catch {
+    /* cache stays as it is; the server delete below still runs */
+  }
+  try {
+    await AsyncStorage.removeItem(`ironlog:draft:${userId}:${id}`);
+    await AsyncStorage.removeItem(`ironlog:supersets:${userId}:${id}`);
+  } catch {
+    /* nothing cached for that split */
+  }
   const { error } = await supabase
     .from("custom_workout_days")
     .delete()
