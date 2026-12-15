@@ -12,7 +12,7 @@ import {
   View,
 } from "react-native";
 import { Text } from "./type";
-import { type } from "./theme";
+import { type, hairline } from "./theme";
 import { useBackHandler } from "./back";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Session } from "@supabase/supabase-js";
@@ -510,11 +510,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 20,
-    padding: 18,
+    borderTopWidth: hairline,
+    borderTopColor: colors.border,
+    paddingVertical: 18,
     marginTop: 20,
   },
   avatar: {
@@ -568,10 +566,8 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   group: {
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 20,
+    borderTopWidth: hairline,
+    borderTopColor: colors.border,
     overflow: "hidden",
   },
   groupPadded: { padding: 18 },
