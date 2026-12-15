@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 import { Text } from "./type";
-import { type } from "./theme";
+import { hairline, type } from "./theme";
 import type { Session } from "@supabase/supabase-js";
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
 import { colors, RiseIn, Wordmark } from "./ui";
@@ -515,11 +515,10 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   sectionTitle: {
-    color: colors.foreground,
-    fontSize: 20,
-    fontWeight: "700",
-    marginTop: 24,
-    marginBottom: 12,
+    ...type.label,
+    color: colors.mutedForeground,
+    marginTop: 30,
+    marginBottom: 6,
   },
   sectionRange: {
     color: colors.mutedForeground,
@@ -532,11 +531,9 @@ const styles = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   metricCard: {
     width: "47.5%",
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 24,
-    padding: 16,
+    borderTopWidth: hairline,
+    borderTopColor: colors.border,
+    paddingVertical: 16,
     minHeight: 128,
     justifyContent: "space-between",
   },
@@ -555,11 +552,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 24,
-    padding: 16,
+    borderTopWidth: hairline,
+    borderTopColor: colors.border,
+    paddingVertical: 16,
   },
   streakIcon: { fontSize: 26 },
   streakLabel: {
@@ -575,11 +570,9 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   chartCard: {
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 24,
-    padding: 16,
+    borderTopWidth: hairline,
+    borderTopColor: colors.border,
+    paddingVertical: 16,
     marginTop: 12,
   },
   chartTitle: { color: colors.foreground, fontSize: 16, fontWeight: "700" },
@@ -682,10 +675,9 @@ const styles = StyleSheet.create({
   boardEx: { color: colors.foreground, fontSize: 11, fontWeight: "600", marginTop: 2 },
   statCard: {
     flexDirection: "row",
-    backgroundColor: colors.card,
+    borderTopWidth: hairline,
+    borderBottomWidth: hairline,
     borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 24,
     paddingVertical: 18,
     marginTop: 18,
   },
@@ -727,11 +719,9 @@ const styles = StyleSheet.create({
     padding: 28,
   },
   pickerSheet: {
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 24,
-    padding: 20,
+    borderTopWidth: hairline,
+    borderTopColor: colors.border,
+    paddingVertical: 20,
   },
   pickerTitle: { color: colors.foreground, fontSize: 17, fontWeight: "800", marginBottom: 8 },
   pickerOption: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border },
@@ -745,7 +735,7 @@ const styles = StyleSheet.create({
   prListRowBorder: { borderTopWidth: 1, borderTopColor: colors.border },
   prListEx: { color: colors.foreground, fontSize: 14, fontWeight: "600" },
   prListMeta: { color: colors.mutedForeground, fontSize: 11, marginTop: 1 },
-  prListWeight: { color: colors.primary, fontSize: 15, fontWeight: "800" },
+  prListWeight: { color: colors.foreground, fontSize: 15, fontWeight: "600", fontVariant: ["tabular-nums"] },
   empty: {
     marginTop: 48,
     borderWidth: 1,
