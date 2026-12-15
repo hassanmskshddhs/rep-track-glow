@@ -26,7 +26,8 @@ import {
 } from "@expo-google-fonts/instrument-serif";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { runTopBackHandler, useBackHandler } from "./src/back";
-import { Apple, CalendarDays, Dumbbell, LockKeyhole, Mail, ScrollText, Settings as SettingsIcon, TrendingUp } from "lucide-react-native";
+import { LockKeyhole, Mail, Settings as SettingsIcon } from "lucide-react-native";
+import { FuelIcon, HistoryIcon, PlanIcon, ProgressIcon, TodayIcon } from "./src/icons";
 import { StatusBar } from "expo-status-bar";
 import * as WebBrowser from "expo-web-browser";
 import * as AuthSession from "expo-auth-session";
@@ -252,12 +253,14 @@ import type { LucideIcon } from "lucide-react-native";
 
 // Settings is not a destination you browse to; it lives behind the wordmark on
 // Today. Five items is as many as a thumb can hit without looking.
-const TABS: { key: TabKey; label: string; icon: LucideIcon }[] = [
-  { key: "train", label: "Today", icon: Dumbbell },
-  { key: "plan", label: "Plan", icon: CalendarDays },
-  { key: "progress", label: "Progress", icon: TrendingUp },
-  { key: "history", label: "History", icon: ScrollText },
-  { key: "fuel", label: "Fuel", icon: Apple },
+type TabIcon = (props: { size?: number; color?: string; strokeWidth?: number }) => React.ReactElement;
+
+const TABS: { key: TabKey; label: string; icon: TabIcon }[] = [
+  { key: "train", label: "Today", icon: TodayIcon },
+  { key: "plan", label: "Plan", icon: PlanIcon },
+  { key: "progress", label: "Progress", icon: ProgressIcon },
+  { key: "history", label: "History", icon: HistoryIcon },
+  { key: "fuel", label: "Fuel", icon: FuelIcon },
 ];
 
 /** One tab item: the active pill fades in and every tap springs. */
@@ -266,7 +269,7 @@ function TabItem({
   active,
   onChange,
 }: {
-  t: { key: TabKey; label: string; icon: LucideIcon };
+  t: { key: TabKey; label: string; icon: TabIcon };
   active: boolean;
   onChange: (t: TabKey) => void;
 }) {
@@ -281,9 +284,9 @@ function TabItem({
       style={[tabStyles.item, active ? tabStyles.itemActive : null]}
     >
       <Icon
-        size={20}
+        size={21}
         color={active ? colors.foreground : colors.mutedForeground}
-        strokeWidth={active ? 2 : 1.7}
+        strokeWidth={active ? 1.8 : 1.4}
       />
       <Text style={[tabStyles.label, active && { color: colors.foreground, fontWeight: "600" }]}>
         {t.label}
