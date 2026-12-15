@@ -76,3 +76,28 @@ export function FuelIcon(props: IconProps) {
     </Frame>
   );
 }
+
+/** Protein: a cut, drawn flat. */
+export function ProteinIcon(props: IconProps) {
+  return (
+    <Frame {...props}>
+      <Path d="M4.5 15.5c0-4 3-7.5 7-7.5 2.2 0 3.6.9 4.6 2.2l3.4 1.3-1.6 3-2.4-.4c-.6 1.9-2.4 3.4-4.9 3.4H6.9a2.4 2.4 0 0 1-2.4-2z" />
+    </Frame>
+  );
+}
+
+/** Carbs: three grains on a stalk. */
+export function CarbsIcon(props: IconProps) {
+  return (
+    <Frame {...props}>
+      <Path d="M12 20V9" />
+      <Path d="M12 12.5c-2.2 0-3.6-1.4-3.6-3.4 2.1 0 3.6 1.2 3.6 3.4z" />
+      <Path d="M12 12.5c2.2 0 3.6-1.4 3.6-3.4-2.1 0-3.6 1.2-3.6 3.4z" />
+      <Path d="M12 8.5c-1.6-.6-2.2-2-1.8-3.8 1.7.3 2.5 1.6 1.8 3.8z" />
+      <Path d="M12 8.5c1.6-.6 2.2-2 1.8-3.8-1.7.3-2.5 1.6-1.8 3.8z" />
+    </Frame>
+  );
+}
+
+/** Fat: one drop, same as the Fuel tab. */
+export const FatIcon = FuelIcon;

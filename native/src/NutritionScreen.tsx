@@ -18,8 +18,8 @@ import type { Session } from "@supabase/supabase-js";
 import Svg, { Circle } from "react-native-svg";
 import { colors, PrimaryButton, RiseIn } from "./ui";
 import { useBackHandler } from "./back";
-import { Beef, Droplet, RotateCcw, Settings as SettingsIcon, Sparkles, Trash2, Wheat } from "lucide-react-native";
-import type { LucideIcon } from "lucide-react-native";
+import { RotateCcw, Settings as SettingsIcon, Sparkles, Trash2 } from "lucide-react-native";
+import { CarbsIcon, FatIcon, ProteinIcon } from "./icons";
 import { FOOD_DB, FoodDBItem } from "./food";
 import { getNamespacedItem, nsKey } from "./data";
 
@@ -282,7 +282,7 @@ function MacroRing({
   color,
 }: {
   label: string;
-  icon: LucideIcon;
+  icon: (props: { size?: number; color?: string; strokeWidth?: number }) => React.ReactElement;
   consumed: number;
   target: number;
   color: string;
@@ -800,13 +800,13 @@ export function NutritionScreen({ session }: { session: Session }) {
         {/* Macro rings */}
         <View style={styles.ringsRow}>
           <RiseIn delay={120} style={{ flex: 1 }}>
-            <MacroRing label="Protein" icon={Beef} consumed={consumed.protein} target={targets.protein} color="#f2a3a3" />
+            <MacroRing label="Protein" icon={ProteinIcon} consumed={consumed.protein} target={targets.protein} color={colors.foreground} />
           </RiseIn>
           <RiseIn delay={200} style={{ flex: 1 }}>
-            <MacroRing label="Carbs" icon={Wheat} consumed={consumed.carbs} target={targets.carbs} color="#e8d5a0" />
+            <MacroRing label="Carbs" icon={CarbsIcon} consumed={consumed.carbs} target={targets.carbs} color={colors.foreground} />
           </RiseIn>
           <RiseIn delay={280} style={{ flex: 1 }}>
-            <MacroRing label="Fat" icon={Droplet} consumed={consumed.fat} target={targets.fat} color="#a3c4f2" />
+            <MacroRing label="Fat" icon={FatIcon} consumed={consumed.fat} target={targets.fat} color={colors.foreground} />
           </RiseIn>
         </View>
 
@@ -930,10 +930,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 999,
-    padding: 4,
+    borderBottomWidth: hairline,
+    borderBottomColor: colors.border,
+    paddingBottom: 8,
   },
   dateArrow: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   dateArrowText: { color: colors.mutedForeground, fontSize: 22 },
