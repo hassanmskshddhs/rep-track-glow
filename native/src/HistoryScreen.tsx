@@ -425,7 +425,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 10,
-    backgroundColor: "#c8f2cb22",
+    backgroundColor: "#16150F0A",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -441,7 +441,7 @@ const styles = StyleSheet.create({
   exTitleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   exName: { color: colors.foreground, fontSize: 14, fontWeight: "600", flex: 1 },
   prBadge: {
-    backgroundColor: "#c8f2cb33",
+    backgroundColor: "#16150F12",
     borderRadius: 999,
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -493,5 +493,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 10,
   },
-  modalDangerText: { color: "#101411", fontSize: 15, fontWeight: "700" },
+  modalDangerText: { color: "#FFF6F2", fontSize: 15, fontWeight: "700" },
 });

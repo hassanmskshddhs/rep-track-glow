@@ -1465,7 +1465,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   removeSet: { color: colors.mutedForeground, fontSize: 20, width: 22, textAlign: "center" },
-  setRowDone: { backgroundColor: "#c8f2cb10", borderRadius: 10 },
+  setRowDone: { backgroundColor: "#16150F08", borderRadius: 10 },
   setCheck: {
     width: 34,
     height: 34,
@@ -1491,13 +1491,13 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingVertical: 7,
   },
-  toolChipOn: { borderColor: "#c8f2cb55", backgroundColor: "#c8f2cb12" },
+  toolChipOn: { borderColor: "#16150F26", backgroundColor: "#16150F0A" },
   toolChipText: { color: colors.mutedForeground, fontSize: 12, fontWeight: "600" },
   toolChipTextOn: { color: colors.primary },
   noteLine: {
     marginTop: 8,
     borderLeftWidth: 2,
-    borderLeftColor: "#c8f2cb55",
+    borderLeftColor: "#16150F26",
     paddingLeft: 10,
     paddingVertical: 2,
   },
@@ -1545,7 +1545,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
-  restPresetActive: { borderColor: colors.primary, backgroundColor: "#c8f2cb15" },
+  restPresetActive: { borderColor: colors.primary, backgroundColor: "#16150F0F" },
   restPresetText: { color: colors.mutedForeground, fontSize: 12, fontWeight: "700" },
   restPresetTextActive: { color: colors.primary },
   bottomBar: {
@@ -1664,7 +1664,7 @@ const styles = StyleSheet.create({
   platesHint: { color: colors.mutedForeground, fontSize: 12 },
   platesChips: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 },
   plateChip: {
-    backgroundColor: "#c8f2cb26",
+    backgroundColor: "#16150F12",
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -1742,5 +1742,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 10,
   },
-  centerDangerText: { color: "#101411", fontSize: 15, fontWeight: "700" },
+  centerDangerText: { color: "#FFF6F2", fontSize: 15, fontWeight: "700" },
 });

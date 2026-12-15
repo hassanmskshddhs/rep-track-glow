@@ -318,7 +318,7 @@ const bannerStyles = StyleSheet.create({
     marginBottom: 10,
     backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: "#c8f2cb44",
+    borderColor: "#BE3F2840",
     borderRadius: 18,
     paddingHorizontal: 14,
     paddingVertical: 11,
@@ -709,7 +709,7 @@ const styles = StyleSheet.create({
   },
   googleBadge: { width: 22, height: 22, alignItems: "center", justifyContent: "center" },
   googleG: { color: "#4285F4", fontWeight: "800", fontSize: 17 },
-  googleText: { color: "#101411", fontWeight: "700", fontSize: 14 },
+  googleText: { color: "#FFF6F2", fontWeight: "700", fontSize: 14 },
   splashTag: {
     color: colors.mutedForeground,
     fontSize: 11,

@@ -448,7 +448,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 10,
   },
-  modalDangerText: { color: "#101411", fontSize: 15, fontWeight: "700" },
+  modalDangerText: { color: "#FFF6F2", fontSize: 15, fontWeight: "700" },
   headerButtons: { flexDirection: "row", alignItems: "center", gap: 8 },
   importButton: {
     flexDirection: "row",

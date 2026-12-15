@@ -376,7 +376,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
-  mgChipOn: { borderColor: colors.primary, backgroundColor: "#c8f2cb26" },
+  mgChipOn: { borderColor: colors.primary, backgroundColor: "#16150F12" },
   mgChipText: { color: colors.mutedForeground, fontSize: 12, fontWeight: "600" },
   mgChipTextOn: { color: colors.primary },
   exItem: {

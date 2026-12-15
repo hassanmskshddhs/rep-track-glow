@@ -337,7 +337,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 16,
   },
-  goalRowActive: { borderColor: colors.primary, backgroundColor: "#c8f2cb15" },
+  goalRowActive: { borderColor: colors.primary, backgroundColor: "#16150F0F" },
   goalName: { color: colors.foreground, fontSize: 16, fontWeight: "700" },
   goalBlurb: { color: colors.mutedForeground, fontSize: 13, marginTop: 2 },
   label: { color: colors.mutedForeground, fontSize: 13, fontWeight: "600", marginBottom: 6 },
@@ -370,7 +370,7 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     marginBottom: 8,
   },
-  listChoiceActive: { borderColor: colors.primary, backgroundColor: "#c8f2cb15" },
+  listChoiceActive: { borderColor: colors.primary, backgroundColor: "#16150F0F" },
   listChoiceText: { color: colors.foreground, fontSize: 13, fontWeight: "600" },
   validation: { color: colors.destructive, fontSize: 13, marginTop: 10 },
   targetsCard: {

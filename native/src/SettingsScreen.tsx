@@ -378,7 +378,7 @@ export function SettingsScreen({
           <Text style={styles.groupLabel}>PREFERENCES</Text>
           <View style={styles.group}>
             <View style={styles.rowItem}>
-              <View style={[styles.rowIcon, { backgroundColor: "#ff845922" }]}>
+              <View style={[styles.rowIcon, { backgroundColor: "#BE3F281A" }]}>
                 <Sparkles size={16} color={colors.brand} />
               </View>
               <View style={{ flex: 1 }}>
@@ -526,7 +526,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: "#c8f2cb26",
+    backgroundColor: "#16150F12",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -613,7 +613,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 10,
-    backgroundColor: "#c8f2cb1f",
+    backgroundColor: "#16150F0A",
     alignItems: "center",
     justifyContent: "center",
   },
