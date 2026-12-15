@@ -70,10 +70,11 @@ export function Wordmark({ size = 22 }: { size?: number }) {
   );
 }
 
-const AnimatedPressableBase = Animated.createAnimatedComponent(Pressable);
-
-// Pressable with a springy press-down: the whole app feels alive when
-// everything you touch responds with a quick scale animation.
+// Pressable with a press-down response. This deliberately does NOT use the
+// Animated API: an animated component wrapped around Pressable needs the native
+// animated driver to find a host view, and on Android release builds a failure
+// there takes the whole app down on the first tap. A plain pressed state gets
+// the same feel with nothing to crash.
 export function AnimatedPressable({
   onPress,
   onLongPress,
@@ -91,27 +92,18 @@ export function AnimatedPressable({
   accessibilityLabel?: string;
   hitSlop?: number;
 }) {
-  const scale = useRef(new Animated.Value(1)).current;
-  const pressIn = () => {
-    Animated.spring(scale, { toValue: 0.965, useNativeDriver: true, speed: 60, bounciness: 0 }).start();
-  };
-  const pressOut = () => {
-    Animated.spring(scale, { toValue: 1, useNativeDriver: true, speed: 24, bounciness: 6 }).start();
-  };
   const flat = Array.isArray(style) ? style : [style];
   return (
-    <AnimatedPressableBase
+    <Pressable
       onPress={onPress}
       onLongPress={onLongPress}
-      onPressIn={pressIn}
-      onPressOut={pressOut}
       disabled={disabled}
       accessibilityLabel={accessibilityLabel}
       hitSlop={hitSlop}
-      style={[...flat, { transform: [{ scale }] }]}
+      style={({ pressed }) => [...flat, pressed && !disabled ? ui.pressed : null]}
     >
       {children}
-    </AnimatedPressableBase>
+    </Pressable>
   );
 }
 
@@ -139,6 +131,7 @@ export function PrimaryButton({
 }
 
 const ui = StyleSheet.create({
+  pressed: { opacity: 0.88, transform: [{ scale: 0.97 }] },
   wordmark: { flexDirection: "row", alignItems: "center", gap: 8 },
   brandBars: { color: colors.brand, fontWeight: "800" },
   wordmarkText: {

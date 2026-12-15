@@ -25,7 +25,6 @@ import { supabase } from "./src/supabase";
 import { AnimatedPressable, colors, haptic, PrimaryButton, RiseIn, Wordmark } from "./src/ui";
 import * as Haptics from "expo-haptics";
 import { TrainScreen } from "./src/TrainScreen";
-import { primeNotifications } from "./src/notifications";
 import { LoggerScreen } from "./src/LoggerScreen";
 import { HistoryScreen } from "./src/HistoryScreen";
 import { ProgressScreen } from "./src/ProgressScreen";
@@ -37,6 +36,7 @@ import { CoachScreen } from "./src/CoachScreen";
 import { OnboardingScreen } from "./src/OnboardingScreen";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { CustomDay } from "./src/data";
+import { reportCrash, subscribeCrash } from "./src/crash";
 
 type TabKey = "train" | "plan" | "history" | "progress" | "fuel" | "settings";
 
@@ -261,23 +261,11 @@ function TabItem({
     haptic(() => Haptics.selectionAsync());
     onChange(t.key);
   };
-  const anim = useRef(new Animated.Value(active ? 1 : 0)).current;
-  useEffect(() => {
-    Animated.timing(anim, { toValue: active ? 1 : 0, duration: 200, useNativeDriver: false }).start();
-  }, [active, anim]);
   const Icon = t.icon;
   return (
     <AnimatedPressable
       onPress={change}
-      style={[
-        tabStyles.item,
-        {
-          backgroundColor: anim.interpolate({
-            inputRange: [0, 1],
-            outputRange: ["rgba(200,242,203,0)", "rgba(200,242,203,0.10)"],
-          }),
-        },
-      ]}
+      style={[tabStyles.item, active ? tabStyles.itemActive : null]}
     >
       <Icon
         size={21}
@@ -372,6 +360,53 @@ function SplashMark() {
   );
 }
 
+/**
+ * Anything that throws inside the tree lands here instead of closing the app.
+ * A release build has no red box, so an uncaught error used to look like the
+ * app quitting on its own.
+ */
+class CrashBoundary extends React.Component<
+  { children: React.ReactNode },
+  { message: string | null }
+> {
+  state: { message: string | null } = { message: null };
+  private unsubscribe: (() => void) | null = null;
+
+  static getDerivedStateFromError(error: Error) {
+    return { message: error.message || "Something broke" };
+  }
+
+  componentDidCatch(error: Error) {
+    reportCrash(error);
+  }
+
+  componentDidMount() {
+    this.unsubscribe = subscribeCrash((c) => this.setState({ message: c.message }));
+  }
+
+  componentWillUnmount() {
+    if (this.unsubscribe) this.unsubscribe();
+  }
+
+  render() {
+    if (this.state.message) {
+      return (
+        <View style={styles.crashScreen}>
+          <Text style={styles.crashTitle}>IronLog hit a snag</Text>
+          <Text style={styles.crashBody}>
+            That last tap did not go through. Your saved workouts are untouched.
+          </Text>
+          <Text style={styles.crashDetail} numberOfLines={8}>
+            {this.state.message}
+          </Text>
+          <PrimaryButton label="Try again" onPress={() => this.setState({ message: null })} />
+        </View>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 function AppInner() {
   const [screen, setScreen] = useState<"welcome" | "auth">("welcome");
   const [session, setSession] = useState<Session | null>(null);
@@ -440,9 +475,9 @@ function AppInner() {
       setOnboarded(null);
       return;
     }
-    // Ask for notification permission while the app is open, so the first rest
-    // timer already has it instead of interrupting a set later.
-    void primeNotifications();
+    // Notifications are only touched when a workout actually starts: loading
+    // that native module on the sign-in path is one more thing that can take
+    // the app down before he has done anything.
     AsyncStorage.getItem(`ironlog:onboarded:${session.user.id}`)
       .then((v) => setOnboarded(v === "1"))
       .catch(() => setOnboarded(true));
@@ -556,6 +591,25 @@ function AppInner() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: colors.background },
+  crashScreen: {
+    flex: 1,
+    backgroundColor: colors.background,
+    justifyContent: "center",
+    paddingHorizontal: 24,
+  },
+  crashTitle: { color: colors.foreground, fontSize: 22, fontWeight: "800" },
+  crashBody: { color: colors.mutedForeground, fontSize: 14, marginTop: 8, lineHeight: 20 },
+  crashDetail: {
+    color: colors.mutedForeground,
+    fontSize: 11,
+    marginTop: 16,
+    marginBottom: 22,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
   screen: { flex: 1, backgroundColor: colors.background },
   welcomeBody: { flex: 1, justifyContent: "center", paddingHorizontal: 24 },
   heroTitle: {
@@ -665,8 +719,10 @@ const styles = StyleSheet.create({
 
 export default function App() {
   return (
-    <SafeAreaProvider>
-      <AppInner />
-    </SafeAreaProvider>
+    <CrashBoundary>
+      <SafeAreaProvider>
+        <AppInner />
+      </SafeAreaProvider>
+    </CrashBoundary>
   );
 }

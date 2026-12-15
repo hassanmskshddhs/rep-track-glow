@@ -149,10 +149,15 @@ export async function showWorkoutActive(dayName: string, startedAt: number): Pro
         body: `Timer running since ${since}. Tap to get back to your sets.`,
         sound: false,
         sticky: true,
-        autoDismiss: false,
         priority: n.AndroidNotificationPriority.LOW,
       },
-      trigger: { channelId: WORKOUT_CHANNEL },
+      // A one second interval is how an "ongoing now" entry gets posted on a
+      // named channel. A bare `{ channelId }` object is not a valid trigger.
+      trigger: {
+        type: n.SchedulableTriggerInputTypes.TIME_INTERVAL,
+        seconds: 1,
+        channelId: WORKOUT_CHANNEL,
+      },
     });
   } catch {
     /* notifications unavailable */
