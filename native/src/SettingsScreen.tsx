@@ -12,6 +12,7 @@ import {
   View,
 } from "react-native";
 import { Text } from "./type";
+import { type } from "./theme";
 import { useBackHandler } from "./back";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Session } from "@supabase/supabase-js";
@@ -504,13 +505,7 @@ export function SettingsScreen({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   scroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40 },
-  title: {
-    color: colors.foreground,
-    fontSize: 30,
-    fontWeight: "800",
-    letterSpacing: -0.5,
-    marginTop: 20,
-  },
+  title: { ...type.title, color: colors.foreground, marginTop: 20 },
   accountCard: {
     flexDirection: "row",
     alignItems: "center",

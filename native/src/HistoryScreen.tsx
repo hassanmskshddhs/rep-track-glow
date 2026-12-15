@@ -11,7 +11,7 @@ import {
   View,
 } from "react-native";
 import { Text } from "./type";
-import { hairline } from "./theme";
+import { hairline, type } from "./theme";
 import type { Session } from "@supabase/supabase-js";
 import { colors, RiseIn, Wordmark } from "./ui";
 import { Dumbbell, Pencil, Trash2, Trophy } from "lucide-react-native";
@@ -384,13 +384,7 @@ const styles = StyleSheet.create({
   },
   undoAction: { color: colors.brand, fontSize: 13, fontWeight: "800" },
   scroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 32 },
-  title: {
-    color: colors.foreground,
-    fontSize: 30,
-    fontWeight: "800",
-    letterSpacing: -0.5,
-    marginTop: 20,
-  },
+  title: { ...type.title, color: colors.foreground, marginTop: 20 },
   subtitle: { color: colors.mutedForeground, fontSize: 14, marginTop: 4 },
   errorText: { color: colors.destructive, fontSize: 13, marginTop: 12 },
   empty: {
@@ -406,12 +400,10 @@ const styles = StyleSheet.create({
   emptyTitle: { color: colors.foreground, fontSize: 16, fontWeight: "700", marginTop: 10 },
   emptySub: { color: colors.mutedForeground, fontSize: 13, marginTop: 4 },
   card: {
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 20,
-    marginTop: 16,
-    overflow: "hidden",
+    borderTopWidth: hairline,
+    borderTopColor: colors.border,
+    marginTop: 26,
+    paddingTop: 4,
   },
   cardHeader: {
     flexDirection: "row",
@@ -423,10 +415,7 @@ const styles = StyleSheet.create({
   },
   cardHeaderLeft: { flexDirection: "row", alignItems: "center", gap: 12, flex: 1 },
   iconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: "#16150F0A",
+    width: 26,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -438,13 +427,13 @@ const styles = StyleSheet.create({
   cardHeaderRight: { alignItems: "flex-end", gap: 6 },
   setCount: { color: colors.mutedForeground, fontSize: 12 },
   trash: { fontSize: 15, color: colors.mutedForeground },
-  exRow: { padding: 16, borderBottomWidth: 1, borderBottomColor: "#303b3355" },
+  exRow: { paddingVertical: 14, borderBottomWidth: hairline, borderBottomColor: colors.border },
   exTitleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   exName: { color: colors.foreground, fontSize: 14, fontWeight: "600", flex: 1 },
   prBadge: {
-    backgroundColor: "#16150F12",
-    borderRadius: 999,
-    paddingHorizontal: 8,
+    backgroundColor: "#BE3F281A",
+    borderRadius: 4,
+    paddingHorizontal: 7,
     paddingVertical: 3,
   },
   prText: { color: colors.primary, fontSize: 10, fontWeight: "800", letterSpacing: 0.5 },

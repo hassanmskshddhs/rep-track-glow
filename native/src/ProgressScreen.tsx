@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { Text } from "./type";
+import { type } from "./theme";
 import type { Session } from "@supabase/supabase-js";
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
 import { colors, RiseIn, Wordmark } from "./ui";
@@ -503,13 +504,7 @@ export function ProgressScreen({ session }: { session: Session }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   scroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 32 },
-  title: {
-    color: colors.foreground,
-    fontSize: 30,
-    fontWeight: "800",
-    letterSpacing: -0.5,
-    marginTop: 20,
-  },
+  title: { ...type.title, color: colors.foreground, marginTop: 20 },
   subtitle: { color: colors.mutedForeground, fontSize: 14, marginTop: 4 },
   errorText: { color: colors.destructive, fontSize: 13, marginTop: 24 },
   sectionHeader: {

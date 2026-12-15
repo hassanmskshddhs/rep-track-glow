@@ -12,6 +12,7 @@ import {
   View,
 } from "react-native";
 import { Text } from "./type";
+import { type } from "./theme";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Session } from "@supabase/supabase-js";
 import Svg, { Circle } from "react-native-svg";
@@ -921,7 +922,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   dateLine: { color: colors.mutedForeground, fontSize: 13, fontWeight: "500" },
   headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginTop: 4 },
-  title: { color: colors.foreground, fontSize: 32, fontWeight: "800", letterSpacing: -0.5 },
+  title: { ...type.title, color: colors.foreground },
   subtitle: { color: colors.mutedForeground, fontSize: 14, marginTop: 8, lineHeight: 20 },
   gearIcon: { fontSize: 20, opacity: 0.7 },
   dateSwitcher: {
