@@ -8,12 +8,13 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-import { Text } from "./type";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Session } from "@supabase/supabase-js";
 import * as Haptics from "expo-haptics";
-import { ArrowRight, Check, Plus, Sparkles, Trash2 } from "lucide-react-native";
-import { AnimatedPressable, colors, haptic, PrimaryButton, RiseIn, Wordmark } from "./ui";
+import { ArrowRight, Check, Plus, Settings as SettingsIcon, Trash2 } from "lucide-react-native";
+import { AnimatedPressable, colors, hairline, haptic, RiseIn, Wordmark } from "./ui";
+import { Text } from "./type";
+import { radius, space, type } from "./theme";
 import {
   ACCENT_COLORS,
   CustomDay,
@@ -50,18 +51,27 @@ function muscleLine(day: CustomDay): string {
   return day.subtitle || "";
 }
 
+function accentFor(day: CustomDay): string {
+  return (
+    ACCENT_COLORS[getSplitAccent(day.name, day.muscle_groups, day.accent ?? "primary")] ??
+    colors.brand
+  );
+}
+
 export function TrainScreen({
   session,
   onOpenDay,
   onOpenCoach,
   onNewSplit,
   onEditSplit,
+  onOpenSettings,
 }: {
   session: Session;
   onOpenDay: (day: CustomDay) => void;
   onOpenCoach: () => void;
   onNewSplit: () => void;
   onEditSplit: (day: CustomDay) => void;
+  onOpenSettings?: () => void;
 }) {
   const userId = session.user.id;
   const [days, setDays] = useState<CustomDay[] | null>(null);
@@ -149,44 +159,53 @@ export function TrainScreen({
   };
 
   const now = new Date();
-  const dateLine = `${DAYS_FULL[now.getDay()]} · ${now.getDate()} ${MONTHS[now.getMonth()]}`;
+  const dateLine = `${DAYS_FULL[now.getDay()]}, ${now.getDate()} ${MONTHS[now.getMonth()]}`;
   const trainedCount = week.filter((d) => d.done).length;
-  const heroAccent = next
-    ? ACCENT_COLORS[getSplitAccent(next.name, next.muscle_groups, next.accent ?? "primary")] ??
-      colors.primary
-    : colors.primary;
+  const heroAccent = next ? accentFor(next) : colors.brand;
+  const heroExercises = next ? exerciseList(next) : [];
 
   return (
     <View style={styles.screen}>
       <ScrollView
         contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.mutedForeground}
+            colors={[colors.brand]}
+          />
         }
       >
         <RiseIn>
           <View style={styles.headerRow}>
-            <Wordmark size={18} />
-            <Text style={styles.headerDate}>{dateLine.toUpperCase()}</Text>
+            <Wordmark size={17} />
+            <Pressable
+              onPress={onOpenSettings}
+              hitSlop={12}
+              accessibilityLabel="Settings"
+              style={styles.gear}
+            >
+              <SettingsIcon size={18} color={colors.mutedForeground} strokeWidth={1.8} />
+            </Pressable>
           </View>
+          <Text style={styles.date}>{dateLine}</Text>
         </RiseIn>
 
         {days === null ? (
           <View style={styles.loadingBox}>
-            <ActivityIndicator color={colors.primary} />
+            <ActivityIndicator color={colors.mutedForeground} />
           </View>
         ) : next ? (
-          <RiseIn delay={80} style={{ marginTop: 22 }}>
-            <View style={[styles.hero, { borderColor: `${heroAccent}3d` }]}>
-              <View style={[styles.heroAccent, { backgroundColor: heroAccent }]} />
-              <View style={styles.heroTopRow}>
-                <View style={styles.heroLabelRow}>
-                  <View style={[styles.heroDot, { backgroundColor: heroAccent }]} />
-                  <Text style={styles.heroLabel}>
-                    {scheduledId === next.id ? "TODAY'S PLAN" : "NEXT IN ROTATION"}
-                  </Text>
-                </View>
-                <Text style={styles.heroCount}>{exerciseList(next).length} exercises</Text>
+          <RiseIn delay={60}>
+            <View style={styles.hero}>
+              <View style={styles.heroLabelRow}>
+                <View style={[styles.heroDot, { backgroundColor: heroAccent }]} />
+                <Text style={styles.heroLabel}>
+                  {scheduledId === next.id ? "Today's plan" : "Next in rotation"}
+                </Text>
+                <Text style={styles.heroCount}>{heroExercises.length} exercises</Text>
               </View>
 
               <Text style={styles.heroName} numberOfLines={2}>
@@ -198,91 +217,96 @@ export function TrainScreen({
                 </Text>
               ) : null}
 
-              {exerciseList(next).length > 0 ? (
+              {heroExercises.length > 0 ? (
                 <View style={styles.heroList}>
-                  {exerciseList(next)
-                    .slice(0, 3)
-                    .map((ex, i) => (
-                      <View key={ex + i} style={styles.heroExRow}>
-                        <Text style={styles.heroExNum}>{String(i + 1).padStart(2, "0")}</Text>
-                        <Text style={styles.heroExName} numberOfLines={1}>
-                          {ex}
-                        </Text>
-                      </View>
-                    ))}
-                  {exerciseList(next).length > 3 ? (
+                  {heroExercises.slice(0, 4).map((ex, i) => (
+                    <View key={ex + i} style={[styles.heroExRow, i > 0 && styles.heroExRowRule]}>
+                      <Text style={styles.heroExNum}>{String(i + 1).padStart(2, "0")}</Text>
+                      <Text style={styles.heroExName} numberOfLines={1}>
+                        {ex}
+                      </Text>
+                    </View>
+                  ))}
+                  {heroExercises.length > 4 ? (
                     <Text style={styles.heroMore}>
-                      +{exerciseList(next).length - 3} more
+                      and {heroExercises.length - 4} more
                     </Text>
                   ) : null}
                 </View>
               ) : null}
 
-              <PrimaryButton label={`Open ${next.name}`} onPress={() => onOpenDay(next)} />
+              <AnimatedPressable
+                onPress={() => {
+                  haptic(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium));
+                  onOpenDay(next);
+                }}
+                style={styles.startButton}
+              >
+                <Text style={styles.startButtonText}>Start {next.name}</Text>
+                <ArrowRight size={18} color={colors.primaryForeground} strokeWidth={2} />
+              </AnimatedPressable>
             </View>
           </RiseIn>
         ) : (
-          <RiseIn delay={80} style={{ marginTop: 22 }}>
-            <View style={styles.emptyCard}>
+          <RiseIn delay={60}>
+            <View style={styles.emptyBlock}>
               <Text style={styles.emptyTitle}>No routines yet</Text>
               <Text style={styles.emptySub}>
-                Build your first split and it will show up here, ready to log.
+                Build your first split and it shows up here, ready to log.
               </Text>
-              <View style={{ marginTop: 18 }}>
-                <PrimaryButton label="Create a routine" onPress={onNewSplit} />
-              </View>
+              <AnimatedPressable onPress={onNewSplit} style={styles.startButton}>
+                <Text style={styles.startButtonText}>Create a routine</Text>
+              </AnimatedPressable>
             </View>
           </RiseIn>
         )}
 
-        <RiseIn delay={140} style={{ marginTop: 24 }}>
-          <View style={styles.weekHeader}>
-            <Text style={styles.sectionLabel}>LAST 7 DAYS</Text>
-            <Text style={styles.weekCount}>
-              {trainedCount} {trainedCount === 1 ? "session" : "sessions"}
-            </Text>
-          </View>
-          <View style={styles.weekRow}>
-            {week.map((d) => (
-              <View key={d.key} style={styles.weekCol}>
-                <Text style={[styles.weekLetter, d.today && { color: colors.foreground }]}>
-                  {d.letter}
-                </Text>
-                <View
-                  style={[
-                    styles.weekDot,
-                    d.done && { backgroundColor: colors.primary },
-                    !d.done && d.today && styles.weekDotToday,
-                  ]}
-                >
-                  {d.done ? (
-                    <Check size={13} color={colors.primaryForeground} strokeWidth={3} />
-                  ) : (
-                    <Text style={[styles.weekNum, d.today && { color: colors.foreground }]}>
-                      {d.num}
-                    </Text>
-                  )}
+        <RiseIn delay={120}>
+          <View style={styles.weekBlock}>
+            <View style={styles.sectionRow}>
+              <Text style={styles.sectionLabel}>Last seven days</Text>
+              <Text style={styles.sectionMeta}>
+                {trainedCount} {trainedCount === 1 ? "session" : "sessions"}
+              </Text>
+            </View>
+            <View style={styles.weekRow}>
+              {week.map((d) => (
+                <View key={d.key} style={styles.weekCol}>
+                  <Text style={[styles.weekLetter, d.today && styles.weekLetterToday]}>
+                    {d.letter}
+                  </Text>
+                  <Text style={[styles.weekNum, d.today && styles.weekNumToday]}>
+                    {d.done ? "✓" : d.num}
+                  </Text>
+                  <View
+                    style={[
+                      styles.weekBar,
+                      d.done && { backgroundColor: colors.brand },
+                      !d.done && d.today && { backgroundColor: colors.foreground },
+                    ]}
+                  />
                 </View>
-              </View>
-            ))}
+              ))}
+            </View>
           </View>
         </RiseIn>
 
-        <RiseIn delay={200} style={{ marginTop: 26 }}>
-          <View style={styles.sectionHeader}>
+        <RiseIn delay={180}>
+          <View style={styles.sectionRow}>
             <Text style={styles.sectionLabel}>
-              YOUR ROUTINES{days && days.length ? ` · ${days.length}` : ""}
+              Your routines{days && days.length ? ` · ${days.length}` : ""}
             </Text>
-            <AnimatedPressable
+            <Pressable
               onPress={() => {
                 haptic(() => Haptics.selectionAsync());
                 onNewSplit();
               }}
-              style={styles.newButton}
+              hitSlop={10}
+              style={styles.newLink}
             >
-              <Plus size={13} color={colors.primaryForeground} strokeWidth={3} />
-              <Text style={styles.newButtonText}>New</Text>
-            </AnimatedPressable>
+              <Plus size={13} color={colors.brand} strokeWidth={2.6} />
+              <Text style={styles.newLinkText}>New</Text>
+            </Pressable>
           </View>
 
           {error ? <Text style={styles.errorText}>{error}</Text> : null}
@@ -290,12 +314,10 @@ export function TrainScreen({
           {days && days.length > 0 ? (
             <View style={styles.list}>
               {days.map((d, i) => {
-                const accent =
-                  ACCENT_COLORS[getSplitAccent(d.name, d.muscle_groups, d.accent ?? "primary")] ??
-                  colors.primary;
+                const accent = accentFor(d);
                 const count = exerciseList(d).length;
                 return (
-                  <View key={d.id} style={[styles.row, i > 0 && styles.rowBorder]}>
+                  <View key={d.id} style={[styles.row, i > 0 && styles.rowRule]}>
                     <AnimatedPressable
                       style={styles.rowMain}
                       onPress={() => onOpenDay(d)}
@@ -329,17 +351,17 @@ export function TrainScreen({
             </View>
           ) : days ? (
             <Text style={styles.emptyHint}>
-              Nothing here yet. Tap New to build a split, or import one from a text or screenshot in Plan.
+              Nothing here yet. Tap New to build a split, or import one from a text or
+              screenshot in Plan.
             </Text>
           ) : null}
         </RiseIn>
 
-        <RiseIn delay={260} style={{ marginTop: 24 }}>
-          <AnimatedPressable style={styles.coachRow} onPress={onOpenCoach}>
-            <Sparkles size={16} color={colors.brand} />
-            <Text style={styles.coachRowText}>Ask IronCoach about your training</Text>
-            <ArrowRight size={16} color={colors.mutedForeground} />
-          </AnimatedPressable>
+        <RiseIn delay={240}>
+          <Pressable onPress={onOpenCoach} style={styles.coachRow}>
+            <Text style={styles.coachText}>Ask IronCoach about your training</Text>
+            <ArrowRight size={16} color={colors.mutedForeground} strokeWidth={1.8} />
+          </Pressable>
         </RiseIn>
       </ScrollView>
 
@@ -385,7 +407,9 @@ export function TrainScreen({
               </View>
             </Pressable>
             <Pressable style={styles.sheetItem} onPress={() => setMenuFor(null)}>
-              <Text style={[styles.sheetItemText, { color: colors.mutedForeground }]}>Cancel</Text>
+              <Text style={[styles.sheetItemText, { color: colors.mutedForeground }]}>
+                Cancel
+              </Text>
             </Pressable>
           </View>
         </Pressable>
@@ -396,8 +420,8 @@ export function TrainScreen({
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Delete split?</Text>
             <Text style={styles.modalSub}>
-              {deleting?.name} will be removed from your routines. Workouts you already logged stay
-              in History.
+              {deleting?.name} will be removed from your routines. Workouts you already
+              logged stay in History.
             </Text>
             <View style={styles.modalButtons}>
               <Pressable
@@ -426,200 +450,194 @@ export function TrainScreen({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  scroll: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 28 },
+  scroll: { paddingHorizontal: 22, paddingTop: 14, paddingBottom: 34 },
+
   headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  headerDate: {
-    color: colors.mutedForeground,
-    fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 1.4,
-  },
-  loadingBox: { paddingVertical: 60, alignItems: "center" },
-
-  hero: {
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderRadius: 22,
-    paddingHorizontal: 18,
-    paddingTop: 18,
-    paddingBottom: 18,
-    overflow: "hidden",
-  },
-  heroAccent: {
-    position: "absolute",
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: 3,
-  },
-  heroTopRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  heroLabelRow: { flexDirection: "row", alignItems: "center", gap: 7 },
-  heroDot: { width: 6, height: 6, borderRadius: 3 },
-  heroLabel: {
-    color: colors.mutedForeground,
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 1.6,
-  },
-  heroCount: { color: colors.mutedForeground, fontSize: 11 },
-  heroName: {
+  gear: { padding: 4 },
+  date: {
+    ...type.title,
     color: colors.foreground,
-    fontSize: 32,
-    fontWeight: "800",
-    letterSpacing: -0.8,
-    marginTop: 12,
+    marginTop: 14,
   },
-  heroMuscles: { color: colors.mutedForeground, fontSize: 13, marginTop: 6 },
-  heroList: {
-    marginTop: 16,
-    marginBottom: 18,
-    gap: 9,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingTop: 14,
-  },
-  heroExRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  heroExNum: { color: colors.mutedForeground, fontSize: 11, width: 18 },
-  heroExName: { color: colors.foreground, fontSize: 13.5, flex: 1 },
-  heroMore: { color: colors.mutedForeground, fontSize: 11, marginLeft: 28 },
 
-  emptyCard: {
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 22,
-    padding: 20,
-  },
-  emptyTitle: { color: colors.foreground, fontSize: 20, fontWeight: "800" },
-  emptySub: { color: colors.mutedForeground, fontSize: 13, marginTop: 6, lineHeight: 19 },
+  loadingBox: { paddingVertical: 64, alignItems: "center" },
 
-  weekHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  sectionLabel: {
+  hero: { marginTop: 22 },
+  heroLabelRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  heroDot: { width: 5, height: 5, borderRadius: 3 },
+  heroLabel: { ...type.label, color: colors.mutedForeground, flex: 1 },
+  heroCount: { ...type.secondary, color: colors.mutedForeground, fontSize: 12 },
+  heroName: {
+    ...type.display,
+    color: colors.foreground,
+    marginTop: 10,
+  },
+  heroMuscles: {
+    ...type.body,
     color: colors.mutedForeground,
-    fontSize: 10,
-    letterSpacing: 1.6,
-    fontWeight: "800",
+    marginTop: 2,
   },
-  weekCount: { color: colors.mutedForeground, fontSize: 11 },
-  weekRow: { flexDirection: "row", justifyContent: "space-between", marginTop: 12 },
-  weekCol: { alignItems: "center", gap: 7 },
-  weekLetter: { color: colors.mutedForeground, fontSize: 10, fontWeight: "600" },
-  weekDot: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: colors.card,
+  heroList: {
+    marginTop: 20,
+    borderTopWidth: hairline,
+    borderTopColor: colors.border,
+  },
+  heroExRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    paddingVertical: 11,
+  },
+  heroExRowRule: { borderTopWidth: hairline, borderTopColor: colors.border },
+  heroExNum: {
+    ...type.secondary,
+    ...type.mono,
+    color: colors.mutedForeground,
+    fontSize: 12,
+    width: 20,
+  },
+  heroExName: { ...type.body, color: colors.foreground, flex: 1, fontSize: 16 },
+  heroMore: {
+    ...type.secondary,
+    color: colors.mutedForeground,
+    paddingTop: 10,
+    paddingLeft: 34,
+  },
+
+  startButton: {
+    marginTop: 22,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: 10,
+    backgroundColor: colors.primary,
+    borderRadius: radius.md,
+    paddingVertical: 17,
   },
-  weekDotToday: { borderColor: colors.input, borderWidth: 1 },
-  weekNum: { color: colors.mutedForeground, fontSize: 12 },
+  startButtonText: {
+    color: colors.primaryForeground,
+    fontSize: 16.5,
+    fontWeight: "600",
+    letterSpacing: -0.1,
+  },
 
-  sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  newButton: {
+  emptyBlock: { marginTop: 22 },
+  emptyTitle: { ...type.heading, color: colors.foreground },
+  emptySub: { ...type.body, color: colors.mutedForeground, marginTop: 6 },
+
+  weekBlock: {
+    marginTop: 6,
+    borderTopWidth: hairline,
+    borderTopColor: colors.border,
+    paddingTop: 16,
+  },
+  sectionRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    backgroundColor: colors.primary,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
+    justifyContent: "space-between",
+    marginTop: 26,
   },
-  newButtonText: { color: colors.primaryForeground, fontSize: 12, fontWeight: "800" },
-  list: {
-    marginTop: 12,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 20,
-    overflow: "hidden",
+  sectionLabel: { ...type.label, color: colors.mutedForeground },
+  sectionMeta: { ...type.secondary, color: colors.mutedForeground, fontSize: 12 },
+
+  weekRow: { flexDirection: "row", marginTop: 14 },
+  weekCol: { flex: 1, alignItems: "center", gap: 6 },
+  weekLetter: { ...type.label, color: colors.mutedForeground, fontSize: 10 },
+  weekLetterToday: { color: colors.foreground },
+  weekNum: {
+    ...type.body,
+    ...type.mono,
+    color: colors.mutedForeground,
+    fontSize: 15,
   },
-  row: { flexDirection: "row", alignItems: "center", paddingRight: 6 },
-  rowBorder: { borderTopWidth: 1, borderTopColor: colors.border },
-  rowMain: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12, padding: 14 },
-  rowBar: { width: 3, height: 30, borderRadius: 2 },
-  rowName: { color: colors.foreground, fontSize: 15, fontWeight: "700" },
-  rowSub: { color: colors.mutedForeground, fontSize: 11.5, marginTop: 3 },
-  rowMenu: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
-  rowMenuDots: { color: colors.mutedForeground, fontSize: 18, fontWeight: "700" },
-  emptyHint: { color: colors.mutedForeground, fontSize: 12.5, marginTop: 12, lineHeight: 18 },
-  errorText: { color: colors.destructive, fontSize: 12.5, marginTop: 10 },
+  weekNumToday: { color: colors.foreground, fontWeight: "600" },
+  weekBar: {
+    height: 2,
+    width: 18,
+    borderRadius: 1,
+    backgroundColor: "transparent",
+    marginTop: 2,
+  },
+
+  newLink: { flexDirection: "row", alignItems: "center", gap: 4 },
+  newLinkText: { ...type.secondary, color: colors.brand, fontWeight: "600", fontSize: 13 },
+
+  list: { marginTop: 6, borderTopWidth: hairline, borderTopColor: colors.border },
+  row: { flexDirection: "row", alignItems: "center" },
+  rowRule: { borderTopWidth: hairline, borderTopColor: colors.border },
+  rowMain: { flex: 1, flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 16 },
+  rowBar: { width: 2, height: 26, borderRadius: 1 },
+  rowName: { color: colors.foreground, fontSize: 17, fontWeight: "600", letterSpacing: -0.2 },
+  rowSub: { ...type.secondary, color: colors.mutedForeground, fontSize: 12.5, marginTop: 3 },
+  rowMenu: { width: 34, height: 34, alignItems: "center", justifyContent: "center" },
+  rowMenuDots: { color: colors.mutedForeground, fontSize: 17, fontWeight: "700" },
+  emptyHint: { ...type.secondary, color: colors.mutedForeground, marginTop: 14, lineHeight: 19 },
+  errorText: { ...type.secondary, color: colors.destructive, marginTop: 10 },
 
   coachRow: {
+    marginTop: 30,
+    borderTopWidth: hairline,
+    borderTopColor: colors.border,
+    paddingTop: 16,
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
+    justifyContent: "space-between",
   },
-  coachRowText: { color: colors.foreground, fontSize: 13.5, fontWeight: "600", flex: 1 },
+  coachText: { ...type.body, color: colors.foreground, fontSize: 15 },
 
-  sheetBackdrop: {
-    flex: 1,
-    backgroundColor: "rgba(6,9,7,0.72)",
-    justifyContent: "flex-end",
-  },
+  sheetBackdrop: { flex: 1, backgroundColor: "rgba(20,18,12,0.34)", justifyContent: "flex-end" },
   sheet: {
     backgroundColor: colors.card,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    borderTopWidth: 1,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    borderTopWidth: hairline,
     borderColor: colors.border,
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 26,
-    gap: 2,
+    paddingHorizontal: 18,
+    paddingTop: 16,
+    paddingBottom: 30,
   },
   sheetTitle: {
+    ...type.label,
     color: colors.mutedForeground,
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 1.4,
-    textTransform: "uppercase",
-    paddingHorizontal: 12,
     paddingBottom: 10,
   },
-  sheetItem: { paddingVertical: 14, paddingHorizontal: 12, borderRadius: 12 },
-  sheetItemText: { color: colors.foreground, fontSize: 15, fontWeight: "600" },
+  sheetItem: { paddingVertical: 15 },
+  sheetItemText: { color: colors.foreground, fontSize: 16, fontWeight: "500" },
   sheetDangerRow: { flexDirection: "row", alignItems: "center", gap: 9 },
 
   modalBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(6,9,7,0.78)",
+    backgroundColor: "rgba(20,18,12,0.4)",
     alignItems: "center",
     justifyContent: "center",
-    padding: 24,
+    padding: space.xl,
   },
   modalCard: {
     width: "100%",
     backgroundColor: colors.card,
-    borderWidth: 1,
+    borderWidth: hairline,
     borderColor: colors.border,
-    borderRadius: 20,
-    padding: 20,
+    borderRadius: radius.lg,
+    padding: 22,
   },
-  modalTitle: { color: colors.foreground, fontSize: 19, fontWeight: "800" },
-  modalSub: { color: colors.mutedForeground, fontSize: 13, marginTop: 8, lineHeight: 19 },
-  modalButtons: { flexDirection: "row", gap: 10, marginTop: 20 },
+  modalTitle: { ...type.heading, color: colors.foreground },
+  modalSub: { ...type.secondary, color: colors.mutedForeground, marginTop: 8, lineHeight: 20 },
+  modalButtons: { flexDirection: "row", gap: 10, marginTop: 22 },
   modalGhost: {
     flex: 1,
-    paddingVertical: 13,
-    borderRadius: 999,
-    borderWidth: 1,
+    paddingVertical: 14,
+    borderRadius: radius.md,
+    borderWidth: hairline,
     borderColor: colors.border,
     alignItems: "center",
   },
-  modalGhostText: { color: colors.foreground, fontSize: 14, fontWeight: "700" },
+  modalGhostText: { color: colors.foreground, fontSize: 15, fontWeight: "500" },
   modalDanger: {
     flex: 1,
-    paddingVertical: 13,
-    borderRadius: 999,
+    paddingVertical: 14,
+    borderRadius: radius.md,
     backgroundColor: colors.destructive,
     alignItems: "center",
   },
-  modalDangerText: { color: "#20120f", fontSize: 14, fontWeight: "800" },
+  modalDangerText: { color: "#FFF6F2", fontSize: 15, fontWeight: "600" },
 });

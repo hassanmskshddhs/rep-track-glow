@@ -491,12 +491,14 @@ export async function getProgressData(userId: string | undefined): Promise<Progr
 // --- Plan ---
 
 // Same accent tokens as the web styles.css
+// Ink accents that sit on paper without shouting: vermilion for push, pine for
+// pull, ochre for legs, slate for upper. One colour per split, never a neon.
 export const ACCENT_COLORS: Record<string, string> = {
-  push: "#c8f2cb",
-  pull: "#aec7b4",
-  legs: "#dfcca1",
-  upper: "#ffb092",
-  primary: "#c8f2cb",
+  push: "#BE3F28",
+  pull: "#2F4B3F",
+  legs: "#8A6A2F",
+  upper: "#3B4A6B",
+  primary: "#16150F",
 };
 
 // Same rules as the web getSplitAccent

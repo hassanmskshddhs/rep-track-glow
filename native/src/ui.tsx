@@ -8,6 +8,8 @@ import {
 import { Text } from "./type";
 import * as Haptics from "expo-haptics";
 
+export { hairline, radius, space, type } from "./theme";
+
 // Fire-and-forget haptic; silently no-ops on web and unsupported devices.
 export const haptic = (fn: () => Promise<void>) => {
   fn().catch(() => {});

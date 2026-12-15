@@ -34,7 +34,7 @@ import * as AuthSession from "expo-auth-session";
 WebBrowser.maybeCompleteAuthSession();
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./src/supabase";
-import { AnimatedPressable, colors, haptic, PrimaryButton, RiseIn, Wordmark } from "./src/ui";
+import { AnimatedPressable, colors, hairline, haptic, PrimaryButton, RiseIn, Wordmark } from "./src/ui";
 import * as Haptics from "expo-haptics";
 import { TrainScreen } from "./src/TrainScreen";
 import { LoggerScreen } from "./src/LoggerScreen";
@@ -250,13 +250,14 @@ function AuthScreen({
 
 import type { LucideIcon } from "lucide-react-native";
 
+// Settings is not a destination you browse to; it lives behind the wordmark on
+// Today. Five items is as many as a thumb can hit without looking.
 const TABS: { key: TabKey; label: string; icon: LucideIcon }[] = [
-  { key: "train", label: "Train", icon: Dumbbell },
+  { key: "train", label: "Today", icon: Dumbbell },
   { key: "plan", label: "Plan", icon: CalendarDays },
-  { key: "history", label: "History", icon: ScrollText },
   { key: "progress", label: "Progress", icon: TrendingUp },
+  { key: "history", label: "History", icon: ScrollText },
   { key: "fuel", label: "Fuel", icon: Apple },
-  { key: "settings", label: "Settings", icon: SettingsIcon },
 ];
 
 /** One tab item: the active pill fades in and every tap springs. */
@@ -280,11 +281,13 @@ function TabItem({
       style={[tabStyles.item, active ? tabStyles.itemActive : null]}
     >
       <Icon
-        size={21}
-        color={active ? colors.primary : colors.mutedForeground}
-        strokeWidth={active ? 2.4 : 1.8}
+        size={20}
+        color={active ? colors.foreground : colors.mutedForeground}
+        strokeWidth={active ? 2 : 1.7}
       />
-      <Text style={[tabStyles.label, active && { color: colors.primary }]}>{t.label}</Text>
+      <Text style={[tabStyles.label, active && { color: colors.foreground, fontWeight: "600" }]}>
+        {t.label}
+      </Text>
     </AnimatedPressable>
   );
 }
@@ -329,21 +332,14 @@ const bannerStyles = StyleSheet.create({
 const tabStyles = StyleSheet.create({
   bar: {
     flexDirection: "row",
-    backgroundColor: colors.card,
-    marginHorizontal: 14,
-    marginBottom: 12,
-    borderRadius: 26,
-    borderWidth: 1,
-    borderColor: colors.border,
-    shadowColor: "#000",
-    shadowOpacity: 0.35,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 8,
+    backgroundColor: colors.background,
+    borderTopWidth: hairline,
+    borderTopColor: colors.border,
+    paddingTop: 8,
   },
-  item: { flex: 1, alignItems: "center", paddingVertical: 9, gap: 3, margin: 4, borderRadius: 20 },
-  itemActive: { backgroundColor: "#c8f2cb1a" },
-  label: { color: colors.mutedForeground, fontSize: 10, fontWeight: "700" },
+  item: { flex: 1, alignItems: "center", paddingVertical: 6, gap: 4 },
+  itemActive: {},
+  label: { color: colors.mutedForeground, fontSize: 10.5, fontWeight: "500", letterSpacing: 0.1 },
 });
 
 /** Launch splash: wordmark fades in, brand bar pulses while we restore. */
@@ -546,6 +542,7 @@ function AppInner() {
               onOpenCoach={() => setCoachOpen(true)}
               onNewSplit={() => setEditingSplit("new")}
               onEditSplit={(d) => setEditingSplit(d)}
+              onOpenSettings={() => setTab("settings")}
             />
           ) : tab === "plan" ? (
             <PlanScreen

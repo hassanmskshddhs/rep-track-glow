@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { Text } from "./type";
+import { hairline, radius, type } from "./theme";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Session } from "@supabase/supabase-js";
 import { AnimatedPressable, colors, RiseIn, Wordmark } from "./ui";
@@ -118,9 +119,8 @@ export function PlanScreen({
           <Wordmark size={20} />
         </RiseIn>
         <RiseIn delay={100}>
-          <Text style={styles.eyebrow}>YOUR TRAINING, ORGANISED</Text>
           <Text style={styles.title}>Plan</Text>
-          <Text style={styles.subtitle}>Your routines. Ready when you are.</Text>
+          <Text style={styles.subtitle}>Your splits, and the week you have planned.</Text>
         </RiseIn>
 
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
@@ -193,39 +193,33 @@ export function PlanScreen({
               <Text style={styles.weekSub}>
                 Optional schedule. Saved on this device, separate from your workout history.
               </Text>
-              <View style={styles.weekList}>
+              <View style={styles.weekStrip}>
                 {WEEK.map((day) => {
                   const rid = schedule[day];
                   const routine = rid ? days.find((d) => d.id === rid) : null;
+                  const accent = routine
+                    ? ACCENT_COLORS[
+                        getSplitAccent(routine.name, routine.muscle_groups, routine.accent ?? "primary")
+                      ] ?? colors.brand
+                    : null;
                   return (
-                    <View key={day} style={styles.weekRow}>
-                      <Text style={styles.weekDay}>{day}</Text>
-                      <Pressable
-                        style={styles.weekPicker}
-                        onPress={() => setPickerDay(day)}
-                        accessibilityLabel={`${day} routine`}
-                      >
-                        <Text
-                          style={[
-                            styles.weekPickerText,
-                            !rid && { color: colors.mutedForeground },
-                          ]}
-                          numberOfLines={1}
-                        >
-                          {rid ? routineName(rid) : "Unscheduled"}
-                        </Text>
-                        <ChevronDown size={14} color={colors.mutedForeground} />
-                      </Pressable>
-                      {routine && (
-                        <Pressable
-                          onPress={() => onOpenDay(routine)}
-                          hitSlop={8}
-                          accessibilityLabel={`Open ${day} workout`}
-                        >
-                          <Text style={styles.weekGo}>→</Text>
-                        </Pressable>
-                      )}
-                    </View>
+                    <Pressable
+                      key={day}
+                      style={styles.weekCell}
+                      onPress={() => setPickerDay(day)}
+                      accessibilityLabel={`${day} routine`}
+                    >
+                      <Text style={styles.weekCellDay}>{day.slice(0, 1)}</Text>
+                      <View
+                        style={[
+                          styles.weekCellMark,
+                          accent ? { backgroundColor: accent } : styles.weekCellEmpty,
+                        ]}
+                      />
+                      <Text style={styles.weekCellName} numberOfLines={1}>
+                        {routine ? routine.name.split(" ")[0] : "rest"}
+                      </Text>
+                    </Pressable>
                   );
                 })}
               </View>
@@ -363,21 +357,8 @@ export function PlanScreen({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   scroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 32 },
-  eyebrow: {
-    color: colors.mutedForeground,
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1.5,
-    marginTop: 20,
-  },
-  title: {
-    color: colors.foreground,
-    fontSize: 30,
-    fontWeight: "800",
-    letterSpacing: -0.5,
-    marginTop: 6,
-  },
-  subtitle: { color: colors.mutedForeground, fontSize: 14, marginTop: 6 },
+  title: { ...type.title, color: colors.foreground, marginTop: 14 },
+  subtitle: { ...type.secondary, color: colors.mutedForeground, marginTop: 4, fontSize: 13.5 },
   errorText: { color: colors.destructive, fontSize: 13, marginTop: 12 },
   sectionHeader: {
     flexDirection: "row",
@@ -386,24 +367,16 @@ const styles = StyleSheet.create({
     marginTop: 28,
     marginBottom: 12,
   },
-  sectionTitle: {
-    color: colors.foreground,
-    fontSize: 20,
-    fontWeight: "700",
-    marginTop: 28,
-    marginBottom: 12,
-  },
+  sectionTitle: { ...type.label, color: colors.mutedForeground, marginTop: 30, marginBottom: 4 },
   routineList: {
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 24,
-    overflow: "hidden",
+    borderTopWidth: hairline,
+    borderTopColor: colors.border,
+    marginTop: 8,
   },
   routineRow: {
     flexDirection: "row",
     alignItems: "center",
-    borderBottomWidth: 1,
+    borderBottomWidth: hairline,
     borderBottomColor: colors.border,
   },
   routineMain: {
@@ -414,43 +387,24 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     paddingLeft: 20,
   },
-  accentBar: { width: 4, height: 40, borderRadius: 999 },
-  routineName: { color: colors.foreground, fontSize: 16, fontWeight: "600" },
+  accentBar: { width: 2, height: 26, borderRadius: 1 },
+  routineName: { color: colors.foreground, fontSize: 17, fontWeight: "600", letterSpacing: -0.2 },
   routineSub: { color: colors.mutedForeground, fontSize: 13, marginTop: 2 },
   menuButton: { paddingHorizontal: 16, paddingVertical: 16 },
   menuDots: { color: colors.mutedForeground, fontSize: 20, fontWeight: "700" },
-  weekSub: { color: colors.mutedForeground, fontSize: 12, marginTop: -6, marginBottom: 8 },
-  weekList: {
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 24,
-    overflow: "hidden",
-  },
-  weekRow: {
+  weekSub: { color: colors.mutedForeground, fontSize: 12.5, marginTop: 2, marginBottom: 4 },
+  weekStrip: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderTopWidth: hairline,
+    borderTopColor: colors.border,
+    paddingTop: 14,
+    marginTop: 10,
   },
-  weekDay: { color: colors.mutedForeground, fontSize: 12, fontWeight: "600", width: 34 },
-  weekPicker: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: colors.background,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  weekPickerText: { color: colors.foreground, fontSize: 14, flex: 1 },
-  weekChevron: { color: colors.mutedForeground, fontSize: 12, marginLeft: 8 },
+  weekCell: { flex: 1, alignItems: "center", gap: 7 },
+  weekCellDay: { ...type.label, color: colors.mutedForeground, fontSize: 10 },
+  weekCellMark: { width: 22, height: 22, borderRadius: 11 },
+  weekCellEmpty: { borderWidth: hairline, borderColor: colors.border },
+  weekCellName: { fontSize: 10.5, color: colors.mutedForeground },
   weekGo: { color: colors.primary, fontSize: 18, fontWeight: "700", paddingHorizontal: 6 },
   sheetBackdrop: { flex: 1, backgroundColor: "#000000aa", justifyContent: "flex-end" },
   sheet: {
@@ -500,21 +454,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingVertical: 6,
   },
   importButtonText: { color: colors.brand, fontSize: 12, fontWeight: "700" },
   newButton: {
-    backgroundColor: colors.background,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 999,
+    backgroundColor: colors.primary,
+    borderRadius: radius.sm,
     paddingHorizontal: 14,
-    paddingVertical: 7,
-    marginTop: 28,
+    paddingVertical: 9,
   },
-  newButtonText: { color: colors.foreground, fontSize: 13, fontWeight: "700" },
+  newButtonText: { color: colors.primaryForeground, fontSize: 13, fontWeight: "600" },
 });
