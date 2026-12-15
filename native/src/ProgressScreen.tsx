@@ -217,13 +217,8 @@ function LineChart({
       {width > 0 && (
         <>
           <Svg width={width} height={height}>
-            <Defs>
-              <LinearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor={colors.primary} stopOpacity="0.28" />
-                <Stop offset="1" stopColor={colors.primary} stopOpacity="0.02" />
-              </LinearGradient>
-            </Defs>
-            <Path d={area} fill="url(#fill)" />
+            {/* Flat ink wash, no gradient: the page has no other soft edge. */}
+            <Path d={area} fill={colors.primary} fillOpacity={0.07} />
             <Path d={line} stroke={colors.primary} strokeWidth="2.5" fill="none" />
             {points.map((p, i) => (
               <Circle key={i} cx={x(i)} cy={y(p)} r={i === points.length - 1 ? 4 : 3} fill={colors.primary} />
@@ -656,7 +651,7 @@ const styles = StyleSheet.create({
   },
   barCol: { alignItems: "center", flex: 1 },
   barTrack: { height: 120, justifyContent: "flex-end" },
-  bar: { width: 24, borderRadius: 6, backgroundColor: colors.primary },
+  bar: { width: 22, backgroundColor: colors.primary },
   barLabel: { color: colors.mutedForeground, fontSize: 11, marginTop: 6 },
   barValue: { color: colors.mutedForeground, fontSize: 10, marginBottom: 4 },
   boardSub: { color: colors.mutedForeground, fontSize: 12, marginTop: 2 },

@@ -264,7 +264,7 @@ export function HistoryScreen({ session }: { session: Session }) {
                         onPress={() => setDeleting(s)}
                         hitSlop={8}
                       >
-                        <Trash2 size={16} color={colors.destructive} />
+                        <Trash2 size={16} color={colors.mutedForeground} strokeWidth={1.6} />
                       </Pressable>
                     </View>
                   </View>
@@ -441,12 +441,11 @@ const styles = StyleSheet.create({
   chip: {
     flexDirection: "row",
     alignItems: "baseline",
-    gap: 6,
-    borderWidth: hairline,
-    borderColor: colors.border,
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    gap: 5,
+    paddingRight: 12,
+    marginRight: 12,
+    borderRightWidth: hairline,
+    borderRightColor: colors.border,
   },
   chipText: { color: colors.foreground, fontSize: 12, fontVariant: ["tabular-nums"] },
   chipNum: {

@@ -12,7 +12,7 @@ import {
   View,
 } from "react-native";
 import { Text } from "./type";
-import { type } from "./theme";
+import { hairline, type } from "./theme";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Session } from "@supabase/supabase-js";
 import Svg, { Circle } from "react-native-svg";
@@ -932,7 +932,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.card,
     borderRadius: 999,
     padding: 4,
   },
@@ -940,12 +939,11 @@ const styles = StyleSheet.create({
   dateArrowText: { color: colors.mutedForeground, fontSize: 22 },
   dateLabel: { color: colors.foreground, fontSize: 13, fontWeight: "700" },
   card: {
-    marginTop: 14,
-    backgroundColor: colors.card,
-    borderWidth: 1,
+    marginTop: 18,
+    borderTopWidth: hairline,
+    borderBottomWidth: hairline,
     borderColor: colors.border,
-    borderRadius: 24,
-    padding: 18,
+    paddingVertical: 18,
   },
   calsRow: { flexDirection: "row" },
   calsCell: { flex: 1, alignItems: "center" },
@@ -963,11 +961,6 @@ const styles = StyleSheet.create({
   ringsRow: { flexDirection: "row", gap: 10, marginTop: 4 },
   ringCard: {
     marginTop: 12,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 20,
-    padding: 12,
     alignItems: "center",
   },
   ringLabel: { color: colors.mutedForeground, fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.5 },
