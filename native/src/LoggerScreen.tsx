@@ -14,6 +14,7 @@ import {
   View,
 } from "react-native";
 import { Text } from "./type";
+import { hairline, radius, type } from "./theme";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
 import * as Sharing from "expo-sharing";
@@ -771,9 +772,7 @@ export function LoggerScreen({
         )}
       </View>
       <Text style={styles.eyebrow}>
-        {started
-          ? "FOCUS MODE · DRAFTS STAY ON THIS DEVICE"
-          : "TIMER PAUSED · STARTS WHEN YOU TAP START"}
+        {started ? "Draft kept on this device" : "Timer starts when you do"}
       </Text>
       <Text style={styles.title}>{day.name}</Text>
 
@@ -1409,43 +1408,37 @@ const styles = StyleSheet.create({
   },
   backText: { color: colors.mutedForeground, fontSize: 14 },
   timer: {
-    color: colors.primary,
-    fontSize: 16,
-    fontWeight: "800",
+    ...type.title,
+    color: colors.foreground,
+    fontSize: 22,
     fontVariant: ["tabular-nums"],
   },
   startPill: {
     backgroundColor: colors.primary,
-    borderRadius: 999,
+    borderRadius: radius.sm,
     paddingHorizontal: 16,
     paddingVertical: 8,
   },
-  startPillText: { color: colors.primaryForeground, fontSize: 13, fontWeight: "800" },
+  startPillText: { color: colors.primaryForeground, fontSize: 13, fontWeight: "600" },
   eyebrow: {
+    ...type.label,
     color: colors.mutedForeground,
-    fontSize: 10,
-    letterSpacing: 1.6,
-    fontWeight: "700",
     paddingHorizontal: 20,
-    marginTop: 14,
+    marginTop: 16,
   },
   title: {
+    ...type.title,
     color: colors.foreground,
-    fontSize: 30,
-    fontWeight: "800",
-    letterSpacing: -0.5,
     paddingHorizontal: 20,
-    marginTop: 4,
+    marginTop: 2,
   },
   scroll: { paddingHorizontal: 20, paddingTop: 6 },
   card: {
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 20,
-    padding: 16,
+    borderTopWidth: hairline,
+    borderTopColor: colors.border,
+    paddingTop: 18,
   },
-  exName: { color: colors.foreground, fontSize: 16, fontWeight: "700", flex: 1 },
+  exName: { color: colors.foreground, fontSize: 17, fontWeight: "600", letterSpacing: -0.2, flex: 1 },
   setHeader: { flexDirection: "row", alignItems: "center", marginTop: 12, gap: 8 },
   setHeaderText: { color: colors.mutedForeground, fontSize: 10, letterSpacing: 1.2 },
   setRow: {
@@ -1592,12 +1585,12 @@ const styles = StyleSheet.create({
   exHeaderRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   exMenuDots: { color: colors.mutedForeground, fontSize: 18, fontWeight: "700", paddingHorizontal: 4 },
   prBadge: {
-    backgroundColor: "#c8f2cb33",
-    borderRadius: 999,
-    paddingHorizontal: 8,
+    backgroundColor: "#BE3F281A",
+    borderRadius: 4,
+    paddingHorizontal: 7,
     paddingVertical: 3,
   },
-  prBadgeText: { color: colors.primary, fontSize: 10, fontWeight: "800", letterSpacing: 0.5 },
+  prBadgeText: { color: colors.brand, fontSize: 10, fontWeight: "700", letterSpacing: 0.6 },
   coachBox: {
     borderWidth: 1,
     borderColor: colors.border,
