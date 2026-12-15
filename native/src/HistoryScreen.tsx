@@ -11,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { Text } from "./type";
+import { hairline } from "./theme";
 import type { Session } from "@supabase/supabase-js";
 import { colors, RiseIn, Wordmark } from "./ui";
 import { Dumbbell, Pencil, Trash2, Trophy } from "lucide-react-native";
@@ -277,9 +278,9 @@ export function HistoryScreen({ session }: { session: Session }) {
                       <View style={styles.chipsRow}>
                         {sets.map((x) => (
                           <View key={x.id} style={styles.chip}>
+                            <Text style={styles.chipNum}>{x.set_number}</Text>
                             <Text style={styles.chipText}>
-                              <Text style={styles.chipNum}>{x.set_number}.</Text>{" "}
-                              {x.weight ?? "—"}kg × {x.reps ?? "—"}
+                              {x.weight ?? "—"} kg × {x.reps ?? "—"}
                             </Text>
                           </View>
                         ))}
@@ -448,9 +449,24 @@ const styles = StyleSheet.create({
   },
   prText: { color: colors.primary, fontSize: 10, fontWeight: "800", letterSpacing: 0.5 },
   chipsRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 },
-  chip: { backgroundColor: colors.background, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
+  chip: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 6,
+    borderWidth: hairline,
+    borderColor: colors.border,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
   chipText: { color: colors.foreground, fontSize: 12, fontVariant: ["tabular-nums"] },
-  chipNum: { color: colors.mutedForeground },
+  chipNum: {
+    color: colors.mutedForeground,
+    fontSize: 10,
+    minWidth: 9,
+    textAlign: "center",
+    fontVariant: ["tabular-nums"],
+  },
   modalBackdrop: {
     flex: 1,
     backgroundColor: "#000000aa",

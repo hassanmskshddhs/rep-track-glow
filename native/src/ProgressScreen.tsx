@@ -324,12 +324,7 @@ export function ProgressScreen({ session }: { session: Session }) {
                 <View style={styles.statCell}>
                   <Text style={styles.statValue}>{data.overview.workoutsThisMonth}</Text>
                   <Text style={styles.statLabel}>Workouts</Text>
-                  <Text
-                    style={[
-                      styles.statDelta,
-                      { color: data.overview.workoutsDiff >= 0 ? colors.primary : colors.destructive },
-                    ]}
-                  >
+                  <Text style={styles.statDelta}>
                     {data.overview.workoutsDiff >= 0 ? "+" : ""}
                     {data.overview.workoutsDiff} vs last month
                   </Text>
@@ -340,12 +335,7 @@ export function ProgressScreen({ session }: { session: Session }) {
                     {Math.round(data.overview.volumeThisMonth).toLocaleString("en-US")}
                   </Text>
                   <Text style={styles.statLabel}>kg lifted</Text>
-                  <Text
-                    style={[
-                      styles.statDelta,
-                      { color: data.overview.volumeUp ? colors.primary : colors.destructive },
-                    ]}
-                  >
+                  <Text style={styles.statDelta}>
                     {data.overview.volumeUp ? "↑" : "↓"} {data.overview.volumeDiffPct}% vs last month
                   </Text>
                 </View>
@@ -355,7 +345,11 @@ export function ProgressScreen({ session }: { session: Session }) {
                   <Text style={styles.statLabel}>
                     {data.overview.currentStreak === 1 ? "day" : "days"} streak
                   </Text>
-                  <Text style={styles.statDelta}>best {data.overview.longestStreak}</Text>
+                  <Text style={styles.statDelta}>
+                    {data.overview.currentStreak > 0
+                      ? `best ${data.overview.longestStreak}`
+                      : `longest ${data.overview.longestStreak}`}
+                  </Text>
                 </View>
               </View>
             </RiseIn>

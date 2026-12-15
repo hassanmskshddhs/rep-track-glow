@@ -35,7 +35,20 @@ const haptic = (fn: () => Promise<void>) => {
 import type { Session } from "@supabase/supabase-js";
 import { colors, PrimaryButton, RiseIn } from "./ui";
 import { useBackHandler } from "./back";
-import { ArrowRight, Calculator, Check, Flame, Link2, PartyPopper, RotateCcw, Sparkles, StickyNote, Trophy, Unlink } from "lucide-react-native";
+import {
+  ArrowRight,
+  Calculator,
+  Check,
+  ChevronDown,
+  Flame,
+  Link2,
+  PartyPopper,
+  RotateCcw,
+  Sparkles,
+  StickyNote,
+  Trophy,
+  Unlink,
+} from "lucide-react-native";
 import {
   CustomDay,
   ExerciseInsight,
@@ -359,6 +372,7 @@ export function LoggerScreen({
   // The clock only runs once the workout is actually started. Opening a split
   // used to start it, which counted minutes he never trained.
   const [started, setStarted] = useState(false);
+  const [coachOpenFor, setCoachOpenFor] = useState<string | null>(null);
   const startRef = useRef<number | null>(null);
 
   // Load per-exercise history insights and saved notes.
@@ -804,40 +818,63 @@ export function LoggerScreen({
                 </Pressable>
               </View>
               {coachEnabled ? (
-              <View style={styles.coachBox}>
-                <View style={styles.coachTopRow}>
-                  <View style={styles.coachLabelRow}>
+                <View style={styles.coachBox}>
+                  {/* One line per exercise: the full call is a tap away, so the
+                      set fields never get pushed below the fold. */}
+                  <Pressable
+                    style={styles.coachLine}
+                    onPress={() => setCoachOpenFor(coachOpenFor === ex ? null : ex)}
+                    accessibilityLabel={`Coach's call for ${ex}`}
+                  >
                     <Sparkles size={11} color={colors.brand} />
-                    <Text style={styles.coachLabel}>COACH'S CALL</Text>
-                  </View>
-                  <View style={styles.intensityRow}>
-                    {(Object.keys(INTENSITY_META) as Intensity[]).map((k) => (
-                      <Pressable
-                        key={k}
-                        onPress={() => pickIntensity(k)}
-                        style={[styles.intensityChip, intensity === k && styles.intensityChipOn]}
-                        hitSlop={4}
-                      >
-                        <Text
-                          style={[styles.intensityChipText, intensity === k && styles.intensityChipTextOn]}
-                        >
-                          {INTENSITY_META[k].label}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                </View>
-                <Text style={styles.coachHeadline}>{call.headline}</Text>
-                <Text style={styles.coachWhy}>{call.why}</Text>
-                {call.applyWeight != null ? (
-                  <Pressable onPress={() => applyCall(ex, call)} style={styles.coachApply}>
-                    <Text style={styles.coachApplyText}>
-                      Use {call.applyWeight}kg{call.applyReps != null ? ` × ${call.applyReps}` : ""}
+                    <Text style={styles.coachLabel}>Coach</Text>
+                    <Text style={styles.coachSummary} numberOfLines={1}>
+                      {call.headline}
                     </Text>
-                    <ArrowRight size={13} color={colors.brand} />
+                    <ChevronDown
+                      size={13}
+                      color={colors.mutedForeground}
+                      style={
+                        coachOpenFor === ex
+                          ? { transform: [{ rotate: "180deg" }] }
+                          : undefined
+                      }
+                    />
                   </Pressable>
-                ) : null}
-              </View>
+                  {coachOpenFor === ex ? (
+                    <View style={styles.coachBody}>
+                      <View style={styles.intensityRow}>
+                        {(Object.keys(INTENSITY_META) as Intensity[]).map((k) => (
+                          <Pressable
+                            key={k}
+                            onPress={() => pickIntensity(k)}
+                            style={[styles.intensityChip, intensity === k && styles.intensityChipOn]}
+                            hitSlop={4}
+                          >
+                            <Text
+                              style={[
+                                styles.intensityChipText,
+                                intensity === k && styles.intensityChipTextOn,
+                              ]}
+                            >
+                              {INTENSITY_META[k].label}
+                            </Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                      <Text style={styles.coachWhy}>{call.why}</Text>
+                      {call.applyWeight != null ? (
+                        <Pressable onPress={() => applyCall(ex, call)} style={styles.coachApply}>
+                          <Text style={styles.coachApplyText}>
+                            Use {call.applyWeight}kg
+                            {call.applyReps != null ? ` × ${call.applyReps}` : ""}
+                          </Text>
+                          <ArrowRight size={13} color={colors.brand} />
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  ) : null}
+                </View>
               ) : null}
               <View style={styles.toolsRow}>
                 <Pressable
@@ -1591,6 +1628,14 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   prBadgeText: { color: colors.brand, fontSize: 10, fontWeight: "700", letterSpacing: 0.6 },
+  coachLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 2,
+  },
+  coachSummary: { flex: 1, color: colors.foreground, fontSize: 12.5 },
+  coachBody: { marginTop: 10 },
   coachBox: {
     borderWidth: 1,
     borderColor: colors.border,
