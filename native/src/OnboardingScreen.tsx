@@ -3,10 +3,10 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from "react-native";
+import { Text } from "./type";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { colors, PrimaryButton, RiseIn, Wordmark } from "./ui";
 import { CalendarDays, Dumbbell, Flame, Target, TrendingUp } from "lucide-react-native";

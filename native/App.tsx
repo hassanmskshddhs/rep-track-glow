@@ -8,10 +8,22 @@ import {
   Pressable,
   SafeAreaView,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from "react-native";
+import { Text } from "./src/type";
+import {
+  useFonts as useSansFonts,
+  InstrumentSans_400Regular,
+  InstrumentSans_500Medium,
+  InstrumentSans_600SemiBold,
+  InstrumentSans_700Bold,
+} from "@expo-google-fonts/instrument-sans";
+import {
+  useFonts as useSerifFonts,
+  InstrumentSerif_400Regular,
+  InstrumentSerif_400Regular_Italic,
+} from "@expo-google-fonts/instrument-serif";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { runTopBackHandler, useBackHandler } from "./src/back";
 import { Apple, CalendarDays, Dumbbell, LockKeyhole, Mail, ScrollText, Settings as SettingsIcon, TrendingUp } from "lucide-react-native";
@@ -718,10 +730,27 @@ const styles = StyleSheet.create({
 });
 
 export default function App() {
+  // The type is the design. Nothing renders until it is there, so no screen
+  // ever flashes in the system font and then reflows.
+  const [sansReady] = useSansFonts({
+    InstrumentSans_400Regular,
+    InstrumentSans_500Medium,
+    InstrumentSans_600SemiBold,
+    InstrumentSans_700Bold,
+  });
+  const [serifReady] = useSerifFonts({
+    InstrumentSerif_400Regular,
+    InstrumentSerif_400Regular_Italic,
+  });
+
   return (
     <CrashBoundary>
       <SafeAreaProvider>
-        <AppInner />
+        {sansReady && serifReady ? (
+          <AppInner />
+        ) : (
+          <View style={styles.flex} />
+        )}
       </SafeAreaProvider>
     </CrashBoundary>
   );

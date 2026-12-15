@@ -6,10 +6,10 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from "react-native";
+import { Text } from "./type";
 import type { Session } from "@supabase/supabase-js";
 import { colors, PrimaryButton, Wordmark } from "./ui";
 import { ChevronDown, ChevronUp, Trash2 } from "lucide-react-native";

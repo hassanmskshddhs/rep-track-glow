@@ -1,5 +1,11 @@
 import React, { useEffect, useRef } from "react";
-import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Animated,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
+import { Text } from "./type";
 import * as Haptics from "expo-haptics";
 
 // Fire-and-forget haptic; silently no-ops on web and unsupported devices.
@@ -9,16 +15,16 @@ export const haptic = (fn: () => Promise<void>) => {
 
 // FORGED dark theme, same tokens as the web app (src/styles.css)
 export const colors = {
-  background: "#101411",
-  foreground: "#f0f2e9",
-  card: "#1b231e",
-  primary: "#c8f2cb",
-  primaryForeground: "#101411",
-  mutedForeground: "#a5b2a8",
-  border: "#303b33",
-  input: "#3a493e",
-  brand: "#ff8459",
-  destructive: "#f17d79",
+  background: "#F4F1E8",
+  foreground: "#16150F",
+  card: "#FBFAF4",
+  primary: "#16150F",
+  primaryForeground: "#F7F4EA",
+  mutedForeground: "#6E6A5C",
+  border: "#DFD8C7",
+  input: "#E8E2D2",
+  brand: "#BE3F28",
+  destructive: "#A3301C",
 };
 
 export function RiseIn({
