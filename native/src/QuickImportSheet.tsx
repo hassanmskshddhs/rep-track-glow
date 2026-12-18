@@ -1,3 +1,4 @@
+import { themed } from "./theme";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
@@ -57,13 +58,7 @@ export function QuickImportSheet({
   const [subtitle, setSubtitle] = useState("");
   const [rows, setRows] = useState<ParsedExercise[]>([]);
 
-  useBackHandler(visible, () => {
-    if (visible) {
-      handleClose();
-      return true;
-    }
-    return false;
-  });
+
 
   const reset = () => {
     setText("");
@@ -79,6 +74,13 @@ export function QuickImportSheet({
     reset();
     onClose();
   };
+  useBackHandler(visible, () => {
+    if (visible) {
+      handleClose();
+      return true;
+    }
+    return false;
+  });
 
   const pickImage = async () => {
     setError(null);
@@ -339,7 +341,7 @@ export function QuickImportSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1, backgroundColor: colors.background },
   header: {
     flexDirection: "row",
@@ -469,4 +471,4 @@ const styles = StyleSheet.create({
   },
   ghostButtonText: { color: colors.mutedForeground, fontSize: 14, fontWeight: "700" },
   saveButton: { flex: 2 },
-});
+}));

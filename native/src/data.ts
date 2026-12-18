@@ -1,3 +1,6 @@
+import {streaks} from "./training";
+import {EXERCISE_DB} from "./exercises";
+import {workoutPacket, pendingPrefix, deliver, type Packet} from "./outbox";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { supabase } from "./supabase";
 
@@ -22,6 +25,7 @@ export type WorkoutSession = {
 };
 
 export type SetLogRow = {
+  detail?:string;
   id: string;
   session_id: string;
   exercise_name: string;
@@ -116,14 +120,18 @@ export const DEFAULT_DAYS: CustomDay[] = [
 
 const LOCAL_KEY = "ironlog_custom_days";
 
-async function getLocalDays(): Promise<CustomDay[]> {
+async function getLocalDays(userId?:string): Promise<CustomDay[]> {
   try {
-    const raw = await AsyncStorage.getItem(LOCAL_KEY);
+    const scoped=userId?await AsyncStorage.getItem(LOCAL_KEY+":"+userId):null;
+    const raw = scoped ?? await AsyncStorage.getItem(LOCAL_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       // An empty array is a real state (every split deleted) - only a missing
       // key falls back to the starter routines.
-      if (Array.isArray(parsed)) return parsed;
+      if (Array.isArray(parsed)) {
+        const owned=parsed.filter(d=>d && (d.user_id==="local" || d.user_id===userId));
+        return owned.length || !parsed.length ? owned : DEFAULT_DAYS;
+      }
     }
   } catch {
     /* fall through */
@@ -132,7 +140,7 @@ async function getLocalDays(): Promise<CustomDay[]> {
 }
 
 export async function getCustomDays(userId: string | undefined): Promise<CustomDay[]> {
-  const local = await getLocalDays();
+  const local = await getLocalDays(userId);
   if (userId) {
     try {
       const { data, error } = await supabase
@@ -144,7 +152,7 @@ export async function getCustomDays(userId: string | undefined): Promise<CustomD
         const remote = data as CustomDay[];
         const remoteIds = new Set(remote.map((d) => d.id));
         const merged = [...remote, ...local.filter((d) => !remoteIds.has(d.id))];
-        await AsyncStorage.setItem(LOCAL_KEY, JSON.stringify(merged));
+        await AsyncStorage.setItem(LOCAL_KEY+":"+userId, JSON.stringify(merged));
         return merged.sort(
           (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
         );
@@ -196,6 +204,7 @@ export async function getLastSessionDayId(userId: string | undefined): Promise<s
 }
 
 export type SetRowInput = {
+  detail?:string;
   exercise_name: string;
   set_number: number;
   weight: number | null;
@@ -210,41 +219,45 @@ function uuidv4(): string {
   });
 }
 
-// Mirrors the web app's save path (offline-queue pushWorkout):
-// one workout_sessions row, then its set_logs rows.
-export async function saveWorkoutSession(
-  userId: string,
-  dayId: string,
-  title: string,
-  rows: SetRowInput[],
-): Promise<void> {
-  const sessionId = uuidv4();
-  const performedAt = new Date().toISOString();
-  const { error: sErr } = await supabase.from("workout_sessions").insert({
-    id: sessionId,
-    user_id: userId,
-    day: dayId,
-    title,
-    performed_at: performedAt,
-  });
-  if (sErr) throw sErr;
-  if (rows.length > 0) {
-    const { error: lErr } = await supabase.from("set_logs").insert(
-      rows.map((r) => ({
-        id: uuidv4(),
-        user_id: userId,
-        session_id: sessionId,
-        exercise_name: r.exercise_name,
-        set_number: r.set_number,
-        weight: r.weight,
-        reps: r.reps,
-        created_at: performedAt,
-      })),
-    );
-    if (lErr) throw lErr;
-  }
+const sending = new Map<string,Promise<boolean>>();
+function sendWorkout(userId:string,key:string):Promise<boolean>{
+  const existing=sending.get(key);
+  if(existing)return existing;
+  const work=(async()=>{
+    try{
+      const raw=await AsyncStorage.getItem(key);
+      if(!raw)return true;
+      const packet=JSON.parse(raw) as Packet;
+      if(key!==pendingPrefix(userId)+packet.session.id)return false;
+      await deliver(userId,packet,async(table,items)=>{
+        const {error}=await supabase.from(table).upsert(items,{onConflict:"id",ignoreDuplicates:true});
+        if(error)throw error;
+      });
+      await AsyncStorage.removeItem(key);
+      return true;
+    }catch{return false;}
+  })();
+  sending.set(key,work);
+  void work.finally(()=>sending.delete(key));
+  return work;
 }
-
+export async function retryWorkouts(userId:string){
+  const keys=(await AsyncStorage.getAllKeys()).filter(k=>k.startsWith(pendingPrefix(userId)));
+  let pending=0;
+  for(const key of keys)if(!await sendWorkout(userId,key))pending++;
+  return pending;
+}
+export async function saveWorkoutSession(userId:string,dayId:string,title:string,rows:SetRowInput[]){
+  if(!rows.length)throw Error("Add at least one set");
+  const packet=workoutPacket(userId,dayId,title,rows.map(({exercise_name,set_number,weight,reps})=>({exercise_name,set_number,weight,reps})),uuidv4);
+  const labels=Object.fromEntries(packet.sets.map((r,i)=>[r.id,rows[i].detail??""]));
+  if(Object.values(labels).some(Boolean)){
+    await AsyncStorage.setItem("ironlog:effort:"+userId+":"+packet.session.id,JSON.stringify(labels));
+  }
+  const key=pendingPrefix(userId)+packet.session.id;
+  await AsyncStorage.setItem(key,JSON.stringify(packet));
+  return await sendWorkout(userId,key);
+}
 // --- History ---
 
 export type SessionWithSets = WorkoutSession & { sets: SetLogRow[] };
@@ -271,9 +284,14 @@ export async function getHistorySessions(
       .order("set_number", { ascending: true });
     if (lErr) return sessions.map((s) => ({ ...(s as WorkoutSession), sets: [] }));
     const rows = (logs ?? []) as SetLogRow[];
+    const labels:Record<string,string>={};
+    try{
+      const records=await AsyncStorage.multiGet(ids.map(id=>"ironlog:effort:"+userId+":"+id));
+      for(const [,raw] of records)if(raw)Object.assign(labels,JSON.parse(raw));
+    }catch{ /* history remains available without local labels */ }
     return (sessions as WorkoutSession[]).map((s) => ({
       ...s,
-      sets: rows.filter((r) => r.session_id === s.id),
+      sets: rows.filter((r) => r.session_id === s.id).map(r=>({...r,detail:labels[r.id]})),
     }));
   } catch {
     return [];
@@ -306,6 +324,7 @@ export async function deleteSessionAndLogs(id: string, userId: string): Promise<
     .eq("id", id)
     .eq("user_id", userId);
   if (sErr) throw sErr;
+  await AsyncStorage.removeItem("ironlog:effort:"+userId+":"+id).catch(()=>{});
 }
 
 // --- Progress ---
@@ -324,6 +343,7 @@ export type ProgressOverview = {
 export type PRRecord = { ex: string; weight: number; prev: number; date: string };
 
 export type ProgressData = {
+  muscleSets: [string,number][];
   overview: ProgressOverview;
   prs: PRRecord[];
   prBoard: { ex: string; weight: number; date: string }[];
@@ -336,10 +356,6 @@ function sameMonth(a: Date, b: Date) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
 }
 
-function dayKey(d: Date) {
-  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-}
-
 const MONTHS_CHART = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
 // Mirrors the web useProgressData hook: same month buckets, streaks,
@@ -347,23 +363,24 @@ const MONTHS_CHART = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct
 export async function getProgressData(userId: string | undefined): Promise<ProgressData | null> {
   if (!userId) return null;
   try {
-    const { data: sessions, error: sErr } = await supabase
-      .from("workout_sessions")
-      .select("id,performed_at")
-      .eq("user_id", userId)
-      .order("performed_at", { ascending: true })
-      .limit(500);
-    if (sErr || !sessions) return null;
-    const ids = sessions.map((s) => s.id as string);
-    let sets: { exercise_name: string; weight: number | null; reps: number | null; created_at: string }[] = [];
-    if (ids.length > 0) {
-      const { data: logs, error: lErr } = await supabase
-        .from("set_logs")
-        .select("exercise_name,weight,reps,created_at")
-        .eq("user_id", userId)
-        .in("session_id", ids)
-        .order("created_at", { ascending: true });
-      if (!lErr && logs) sets = logs;
+    const sessions:{performed_at:string}[]=[];
+    const sets:{exercise_name:string;weight:number|null;reps:number|null;created_at:string}[]=[];
+    // Keep both queries ordered by a unique tie-breaker across page boundaries.
+    for(let offset=0;;){
+      const {data,error}=await supabase.from("workout_sessions").select("performed_at")
+        .eq("user_id",userId).order("performed_at").order("id").range(offset,offset+499);
+      if(error||!data)return null;
+      if(!data.length)break;
+      sessions.push(...data);offset+=data.length;
+      if(data.length<500)break;
+    }
+    for(let offset=0;;){
+      const {data,error}=await supabase.from("set_logs").select("exercise_name,weight,reps,created_at")
+        .eq("user_id",userId).order("created_at").order("id").range(offset,offset+499);
+      if(error||!data)return null;
+      if(!data.length)break;
+      sets.push(...data);offset+=data.length;
+      if(data.length<500)break;
     }
 
     const now = new Date();
@@ -371,44 +388,21 @@ export async function getProgressData(userId: string | undefined): Promise<Progr
 
     let workoutsThisMonth = 0;
     let workoutsLastMonth = 0;
-    const sessionDays: string[] = [];
+
     for (const s of sessions) {
       const d = new Date(s.performed_at as string);
       if (sameMonth(d, now)) workoutsThisMonth++;
       if (sameMonth(d, lastMonth)) workoutsLastMonth++;
-      const k = dayKey(d);
-      if (!sessionDays.includes(k)) sessionDays.push(k);
     }
-
-    let currentStreak = 0;
-    let longestStreak = 0;
-    if (sessionDays.length > 0) {
-      sessionDays.sort();
-      let temp = 1;
-      longestStreak = 1;
-      for (let i = 1; i < sessionDays.length; i++) {
-        const diff = Math.round(
-          (new Date(sessionDays[i]).getTime() - new Date(sessionDays[i - 1]).getTime()) / 86400000,
-        );
-        if (diff === 1) {
-          temp++;
-          if (temp > longestStreak) longestStreak = temp;
-        } else if (diff > 1) {
-          temp = 1;
-        }
-      }
-      const last = new Date(sessionDays[sessionDays.length - 1]);
-      const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-      const diffToToday = Math.round((todayMid - last.getTime()) / 86400000);
-      currentStreak = diffToToday <= 1 ? temp : 0;
-    }
-
+    const {currentStreak,longestStreak}=streaks(sessions.map(s=>new Date(s.performed_at)),now);
+    const muscles=new Map(EXERCISE_DB.map(e=>[e.name,e.muscles[0]]));
+    const counts=new Map<string,number>();
     let volumeThisMonth = 0;
     let volumeLastMonth = 0;
     const weeklyVolume: Record<string, number> = {};
-    const maxWeights: Record<string, { weight: number; date: string }> = {};
+    const maxWeights: Record<string, { weight: number; date: string }> = Object.create(null);
     const newPRs: PRRecord[] = [];
-    const exerciseHistory: Record<string, { date: string; val: number; oneRm: number }[]> = {};
+    const exerciseHistory: Record<string, { date: string; val: number; oneRm: number }[]> = Object.create(null);
     const uniqueExercises = new Set<string>();
 
     for (const set of sets) {
@@ -418,11 +412,15 @@ export async function getProgressData(userId: string | undefined): Promise<Progr
       const vol = w * r;
       uniqueExercises.add(set.exercise_name);
 
-      if (sameMonth(date, now)) volumeThisMonth += vol;
+      if (sameMonth(date, now)){
+        volumeThisMonth += vol;
+        const group=muscles.get(set.exercise_name)??"Other";
+        counts.set(group,(counts.get(group)??0)+1);
+      }
       if (sameMonth(date, lastMonth)) volumeLastMonth += vol;
 
       const weekDiff = (now.getTime() - date.getTime()) / (7 * 86400000);
-      if (weekDiff <= 4 && weekDiff >= 0) {
+      if (weekDiff < 4 && weekDiff >= 0) {
         const weekNum = 4 - Math.floor(weekDiff);
         const key = `W${weekNum}`;
         weeklyVolume[key] = (weeklyVolume[key] || 0) + vol;
@@ -441,7 +439,7 @@ export async function getProgressData(userId: string | undefined): Promise<Progr
         maxWeights[set.exercise_name] = { weight: w, date: set.created_at };
       }
 
-      const label = `${MONTHS_CHART[date.getMonth()]} ${date.getDate()}`;
+      const label = `${MONTHS_CHART[date.getMonth()]} ${date.getDate()} ’${String(date.getFullYear()).slice(-2)}`;
       const e1rm = w > 0 && r > 0 ? Math.round(w * (1 + r / 30) * 10) / 10 : 0;
       const arr = (exerciseHistory[set.exercise_name] ||= []);
       const existing = arr.find((h) => h.date === label);
@@ -456,6 +454,7 @@ export async function getProgressData(userId: string | undefined): Promise<Progr
     newPRs.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
     return {
+      muscleSets:Array.from(counts.entries()).sort((a,b)=>b[1]-a[1]),
       overview: {
         workoutsThisMonth,
         workoutsDiff: workoutsThisMonth - workoutsLastMonth,
@@ -492,11 +491,11 @@ export async function getProgressData(userId: string | undefined): Promise<Progr
 
 // Same accent tokens as the web styles.css
 export const ACCENT_COLORS: Record<string, string> = {
-  push: "#c8f2cb",
-  pull: "#aec7b4",
-  legs: "#dfcca1",
-  upper: "#ffb092",
-  primary: "#c8f2cb",
+  push: "#D87240",
+  pull: "#808BA3",
+  legs: "#B78B51",
+  upper: "#C76A52",
+  primary: "#CA6B39",
 };
 
 // Same rules as the web getSplitAccent
@@ -523,12 +522,21 @@ export function getSplitAccent(
 }
 
 export async function deleteCustomDay(id: string, userId: string): Promise<void> {
+  const all=await getLocalDays(userId);
+  if(!all.some(d=>d.id===id && d.user_id==="local")){
+  const { error } = await supabase
+    .from("custom_workout_days")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", userId);
+  if (error) throw error;
+  }
   // getCustomDays merges the device cache back in on every load, so a delete
   // that only hits the server resurrects the split on the next refresh.
   try {
-    const local = await getLocalDays();
+    const local = await getLocalDays(userId);
     await AsyncStorage.setItem(
-      LOCAL_KEY,
+      LOCAL_KEY+":"+userId,
       JSON.stringify(local.filter((d) => d.id !== id)),
     );
   } catch {
@@ -540,12 +548,7 @@ export async function deleteCustomDay(id: string, userId: string): Promise<void>
   } catch {
     /* nothing cached for that split */
   }
-  const { error } = await supabase
-    .from("custom_workout_days")
-    .delete()
-    .eq("id", id)
-    .eq("user_id", userId);
-  if (error) throw error;
+
 }
 
 // --- Split editor ---
@@ -584,12 +587,20 @@ export async function updateCustomDay(
     exercises: string[];
   }>,
 ): Promise<void> {
+  const days=await getLocalDays(userId);
+  const stamp=new Date().toISOString();
+  const changed=days.map(d=>d.id===id?{...d,...data,updated_at:stamp}:d);
+  if(days.some(d=>d.id===id&&d.user_id==="local")){
+    await AsyncStorage.setItem(LOCAL_KEY+":"+userId,JSON.stringify(changed));
+    return;
+  }
   const { error } = await supabase
     .from("custom_workout_days")
     .update({ ...data, updated_at: new Date().toISOString() })
     .eq("id", id)
     .eq("user_id", userId);
   if (error) throw error;
+  await AsyncStorage.setItem(LOCAL_KEY+":"+userId,JSON.stringify(changed)).catch(()=>{});
 }
 
 // --- Day detail: per-exercise insights and notes ---

@@ -23,7 +23,7 @@ export function runTopBackHandler(): boolean {
 /** While `active` is true, hardware back runs `onBack` instead of navigating up. */
 export function useBackHandler(active: boolean, onBack: () => boolean): void {
   const ref = useRef(onBack);
-  ref.current = onBack;
+  useEffect(()=>{ref.current=onBack;},[onBack]);
   useEffect(() => {
     if (!active) return;
     return registerBackHandler(() => ref.current());

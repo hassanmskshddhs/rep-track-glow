@@ -1,3 +1,16 @@
+import {Cover} from "./Cover";
+import {retryWorkouts,
+  ACCENT_COLORS,
+  CustomDay,
+  deleteCustomDay,
+  getCustomDays,
+  getLastSessionDayId,
+  getRecentSessions,
+  getSplitAccent,
+} from "./data";
+import {Action} from "./TrainingTools";
+import {cycleKey,slot,validCycle} from "./training";
+import { themed } from "./theme";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -14,15 +27,6 @@ import type { Session } from "@supabase/supabase-js";
 import * as Haptics from "expo-haptics";
 import { ArrowRight, Check, Plus, Sparkles, Trash2 } from "lucide-react-native";
 import { AnimatedPressable, colors, haptic, PrimaryButton, RiseIn, Wordmark } from "./ui";
-import {
-  ACCENT_COLORS,
-  CustomDay,
-  deleteCustomDay,
-  getCustomDays,
-  getLastSessionDayId,
-  getRecentSessions,
-  getSplitAccent,
-} from "./data";
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
 const WEEK_KEYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -52,21 +56,25 @@ function muscleLine(day: CustomDay): string {
 
 export function TrainScreen({
   session,
+  onProfile,onBrowse,onFuel,
   onOpenDay,
   onOpenCoach,
   onNewSplit,
   onEditSplit,
 }: {
   session: Session;
+  onProfile:()=>void;onBrowse:()=>void;onFuel:()=>void;
   onOpenDay: (day: CustomDay) => void;
   onOpenCoach: () => void;
   onNewSplit: () => void;
   onEditSplit: (day: CustomDay) => void;
 }) {
   const userId = session.user.id;
+  const [pending,setPending]=useState(0);
   const [days, setDays] = useState<CustomDay[] | null>(null);
   const [trained, setTrained] = useState<Set<number>>(new Set());
   const [lastDayId, setLastDayId] = useState<string | null>(null);
+  const [rest,setRest]=useState("");
   const [scheduledId, setScheduledId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [menuFor, setMenuFor] = useState<CustomDay | null>(null);
@@ -77,6 +85,7 @@ export function TrainScreen({
   const scheduleKey = `ironlog:forged:schedule:${userId}`;
 
   const load = useCallback(async () => {
+    void retryWorkouts(userId).then(setPending).catch(()=>setPending(-1));
     const [d, recent, last] = await Promise.all([
       getCustomDays(userId),
       getRecentSessions(userId, 7),
@@ -86,6 +95,16 @@ export function TrainScreen({
     setTrained(new Set(recent.map((s) => startOfDay(new Date(s.performed_at)))));
     setLastDayId(last);
     try {
+      setRest("");
+      const saved=await AsyncStorage.getItem(cycleKey(userId));
+      const cycle=saved?JSON.parse(saved):null;
+      if(validCycle(cycle)){
+        const id=cycle.days[slot(cycle,new Date())];
+        setScheduledId(id);
+        if(!id)setRest(cycle.name+" · Rest day");
+        else if(!d.some(item=>item.id===id))setRest("Routine removed · Edit your rotation in Programs");
+        return;
+      }
       const raw = await AsyncStorage.getItem(scheduleKey);
       const parsed = raw ? JSON.parse(raw) : null;
       const today = WEEK_KEYS[new Date().getDay()];
@@ -97,7 +116,8 @@ export function TrainScreen({
   }, [userId, scheduleKey]);
 
   useEffect(() => {
-    void load();
+    const id=setTimeout(() => void load(),0);
+    return ()=>clearTimeout(id);
   }, [load]);
 
   const onRefresh = async () => {
@@ -167,18 +187,21 @@ export function TrainScreen({
         <RiseIn>
           <View style={styles.headerRow}>
             <Wordmark size={18} />
-            <Text style={styles.headerDate}>{dateLine.toUpperCase()}</Text>
+            <Action label="Profile" run={onProfile}/>
           </View>
         </RiseIn>
 
+        <Text style={styles.headerDate}>{dateLine.toUpperCase()}</Text>
+        {pending!==0&&<Action label={pending<0?"Check pending workouts":"Retry sync · "+pending+" pending"} run={()=>void load()}/>}
         {days === null ? (
           <View style={styles.loadingBox}>
             <ActivityIndicator color={colors.primary} />
           </View>
-        ) : next ? (
+        ) : rest ? <Text style={[styles.emptyTitle,{marginVertical:22}]}>{rest}</Text> : next ? (
           <RiseIn delay={80} style={{ marginTop: 22 }}>
             <View style={[styles.hero, { borderColor: `${heroAccent}3d` }]}>
               <View style={[styles.heroAccent, { backgroundColor: heroAccent }]} />
+              <Cover key={next.id} uid={userId} id={next.id}/>
               <View style={styles.heroTopRow}>
                 <View style={styles.heroLabelRow}>
                   <View style={[styles.heroDot, { backgroundColor: heroAccent }]} />
@@ -218,7 +241,7 @@ export function TrainScreen({
                 </View>
               ) : null}
 
-              <PrimaryButton label={`Open ${next.name}`} onPress={() => onOpenDay(next)} />
+              <PrimaryButton label="Start workout →" onPress={() => onOpenDay(next)} />
             </View>
           </RiseIn>
         ) : (
@@ -235,6 +258,10 @@ export function TrainScreen({
           </RiseIn>
         )}
 
+        <View style={{flexDirection:"row",gap:10,marginTop:14,flexWrap:"wrap"}}>
+          <Action label="+ Quick workout" run={onBrowse}/>
+          <Action label="Nutrition" run={onFuel}/>
+        </View>
         <RiseIn delay={140} style={{ marginTop: 24 }}>
           <View style={styles.weekHeader}>
             <Text style={styles.sectionLabel}>LAST 7 DAYS</Text>
@@ -424,7 +451,7 @@ export function TrainScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   scroll: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 28 },
   headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
@@ -462,7 +489,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1.6,
   },
   heroCount: { color: colors.mutedForeground, fontSize: 11 },
-  heroName: {
+  heroName: { fontStyle:"italic",
     color: colors.foreground,
     fontSize: 32,
     fontWeight: "800",
@@ -622,4 +649,4 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   modalDangerText: { color: "#20120f", fontSize: 14, fontWeight: "800" },
-});
+}));

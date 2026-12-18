@@ -1,4 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import {Pantry,Water} from "./Pantry";
+import { themed } from "./theme";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Animated,
   FlatList,
@@ -21,10 +23,10 @@ import { Beef, Droplet, RotateCcw, Settings as SettingsIcon, Sparkles, Trash2, W
 import type { LucideIcon } from "lucide-react-native";
 import { FOOD_DB, FoodDBItem } from "./food";
 import { getNamespacedItem, nsKey } from "./data";
+import { supabase } from "./supabase";
 
 // Same storage key and shape as the web profile (src/lib/profile.ts)
 const PROFILE_KEY = "ironlog.profile.v1";
-import { supabase } from "./supabase";
 
 // Same server endpoint the web app calls; auth via the user's Supabase token.
 const NUTRITION_API = "https://ironlog-orcin.vercel.app/api/nutrition";
@@ -292,7 +294,7 @@ function MacroRing({
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   // Ring fills with a smooth sweep on mount and on every change.
-  const fill = useRef(new Animated.Value(0)).current;
+  const [fill] = React.useState(() => new Animated.Value(0));
   useEffect(() => {
     Animated.timing(fill, { toValue: pct, duration: 900, useNativeDriver: false }).start();
   }, [fill, pct]);
@@ -338,6 +340,7 @@ function MacroRing({
 // The food list is a FlatList, so long lists render in windows instead of
 // all at once (this is what made scrolling stutter).
 function FoodSearchSheet({
+  uid,
   visible,
   meal,
   recents,
@@ -347,6 +350,7 @@ function FoodSearchSheet({
 }: {
   visible: boolean;
   meal: MealType;
+  uid:string;
   recents: FoodDBItem[];
   onClose: () => void;
   onAdd: (log: FoodLog) => void;
@@ -359,17 +363,6 @@ function FoodSearchSheet({
   const [unitPickerOpen, setUnitPickerOpen] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState("");
-
-  // Reset every time the sheet opens.
-  useEffect(() => {
-    if (visible) {
-      setQuery("");
-      setSelectedFood(null);
-      setUnitPickerOpen(false);
-      setAiError("");
-      setQuantity("1");
-    }
-  }, [visible]);
 
   // Hardware back: close dialogs, then the food detail, before the sheet itself.
   useBackHandler(visible && !!(unitPickerOpen || selectedFood), () => {
@@ -447,7 +440,7 @@ function FoodSearchSheet({
   };
 
   const addFood = () => {
-    if (!selectedFood || !calculated) return;
+    if (!selectedFood || !calculated || !Number.isFinite(Number(quantity)) || Number(quantity)<=0) return;
     onAdd({
       id: uuid(),
       mealType: meal,
@@ -481,6 +474,7 @@ function FoodSearchSheet({
               }}
             />
           </View>
+          {!selectedFood && <Pantry uid={uid} choose={food=>{setSelectedFood(food);setQuantity("1");setUnit("serving");}}/>}
           {!selectedFood ? (
             <FlatList
               style={{ flex: 1 }}
@@ -505,7 +499,7 @@ function FoodSearchSheet({
                         <Text style={styles.aiRowTitle}>
                           {aiLoading ? "Searching online..." : `Search online for "${query.trim()}"`}
                         </Text>
-                        <Text style={styles.aiRowSub}>Get precise macros for any food or meal</Text>
+                        <Text style={styles.aiRowSub}>Review estimated macros before saving</Text>
                       </View>
                     </Pressable>
                   )}
@@ -658,7 +652,7 @@ export function NutritionScreen({ session }: { session: Session }) {
       }
       setLoaded(true);
     })();
-  }, []);
+  }, [uid]);
 
   const saveTargets = async (t: MacroTargets | null) => {
     setTargets(t);
@@ -737,7 +731,7 @@ export function NutritionScreen({ session }: { session: Session }) {
           {WEEKDAYS[now.getDay()]}, {now.getDate()} {MONTHS[now.getMonth()]}
         </Text>
         <View style={styles.headerRow}>
-          <Text style={styles.title}>Fuel</Text>
+          <Text style={styles.title}>Nutrition</Text>
           <Pressable onPress={() => setSettingsOpen(true)} hitSlop={10}>
             <SettingsIcon size={20} color={colors.mutedForeground} />
           </Pressable>
@@ -810,6 +804,7 @@ export function NutritionScreen({ session }: { session: Session }) {
         </View>
 
         {/* Meals */}
+        <Water key={ds} storageKey={"ironlog:water:"+uid+":"+ds}/>
         {MEALS.map((meal, mi) => {
           const items = todaysLogs.filter((l) => l.mealType === meal);
           const mealCals = items.reduce((acc, i) => acc + i.calories, 0);
@@ -849,7 +844,8 @@ export function NutritionScreen({ session }: { session: Session }) {
         })}
       </ScrollView>
 
-      <FoodSearchSheet
+      {searchOpen && <FoodSearchSheet
+        uid={uid}
         visible={searchOpen}
         meal={selectedMeal}
         recents={recentFoods}
@@ -858,7 +854,7 @@ export function NutritionScreen({ session }: { session: Session }) {
         onRecent={(food) =>
           void saveRecents([food, ...recentFoods.filter((f) => f.id !== food.id)].slice(0, 15))
         }
-      />
+      />}
 
 
       {/* Settings */}
@@ -917,7 +913,7 @@ export function NutritionScreen({ session }: { session: Session }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   dateLine: { color: colors.mutedForeground, fontSize: 13, fontWeight: "500" },
   headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginTop: 4 },
@@ -1038,7 +1034,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     marginBottom: 8,
   },
-  listChoiceActive: { borderColor: colors.primary, backgroundColor: "#c8f2cb15" },
+  listChoiceActive: { borderColor: colors.primary, backgroundColor: "#e6723615" },
   listChoiceText: { color: colors.foreground, fontSize: 14, fontWeight: "600" },
   wizardButtons: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 22 },
   wizardBack: { color: colors.mutedForeground, fontSize: 15, fontWeight: "600" },
@@ -1098,7 +1094,7 @@ const styles = StyleSheet.create({
     padding: 16,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
-    backgroundColor: "#c8f2cb10",
+    backgroundColor: "#e6723610",
   },
   aiRowTitle: { color: colors.primary, fontSize: 15, fontWeight: "700" },
   aiRowSub: { color: colors.mutedForeground, fontSize: 12, marginTop: 2 },
@@ -1147,4 +1143,4 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   dangerButtonText: { color: colors.destructive, fontSize: 15, fontWeight: "700" },
-});
+}));

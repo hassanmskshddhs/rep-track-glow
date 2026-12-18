@@ -1,25 +1,14 @@
-import React, { useEffect, useRef } from "react";
+import { themed , colors } from "./theme";
+import React, { useEffect } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
+
 
 // Fire-and-forget haptic; silently no-ops on web and unsupported devices.
 export const haptic = (fn: () => Promise<void>) => {
   fn().catch(() => {});
 };
-
-// FORGED dark theme, same tokens as the web app (src/styles.css)
-export const colors = {
-  background: "#101411",
-  foreground: "#f0f2e9",
-  card: "#1b231e",
-  primary: "#c8f2cb",
-  primaryForeground: "#101411",
-  mutedForeground: "#a5b2a8",
-  border: "#303b33",
-  input: "#3a493e",
-  brand: "#ff8459",
-  destructive: "#f17d79",
-};
+export { colors };
 
 export function RiseIn({
   delay = 0,
@@ -30,7 +19,7 @@ export function RiseIn({
   children: React.ReactNode;
   style?: object;
 }) {
-  const anim = useRef(new Animated.Value(0)).current;
+  const [anim] = React.useState(() => new Animated.Value(0));
   useEffect(() => {
     Animated.timing(anim, {
       toValue: 1,
@@ -64,8 +53,8 @@ export function RiseIn({
 export function Wordmark({ size = 22 }: { size?: number }) {
   return (
     <View style={ui.wordmark}>
-      <Text style={[ui.brandBars, { fontSize: size + 2 }]}>Ⅱ</Text>
-      <Text style={[ui.wordmarkText, { fontSize: size }]}>IRONLOG</Text>
+      <Text style={[ui.brandBars, { fontSize: size + 2 }]}>{"//"}</Text>
+      <Text style={[ui.wordmarkText, { fontSize: size }]}>IronLog</Text>
     </View>
   );
 }
@@ -130,18 +119,18 @@ export function PrimaryButton({
   );
 }
 
-const ui = StyleSheet.create({
+const ui = themed(() => StyleSheet.create({
   pressed: { opacity: 0.88, transform: [{ scale: 0.97 }] },
   wordmark: { flexDirection: "row", alignItems: "center", gap: 8 },
   brandBars: { color: colors.brand, fontWeight: "800" },
-  wordmarkText: {
+  wordmarkText: { fontStyle:"italic",
     color: colors.foreground,
     fontWeight: "800",
     letterSpacing: -0.5,
   },
   primaryButton: {
     backgroundColor: colors.primary,
-    borderRadius: 999,
+    borderRadius: 12,
     paddingVertical: 16,
     alignItems: "center",
   },
@@ -150,4 +139,4 @@ const ui = StyleSheet.create({
     fontSize: 16,
     fontWeight: "700",
   },
-});
+}));

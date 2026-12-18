@@ -1,4 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import {useLibrary} from "./TrainingTools";
+import {searchLibrary} from "./programTools";
+import { themed } from "./theme";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Animated,
   AppState,
@@ -18,23 +21,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
 import * as Sharing from "expo-sharing";
 import { ShareCard, ShareCardData } from "./ShareCard";
-
-// react-native-view-shot has no web build; require it natively only.
-let ViewShot: any = null;
-let captureRefShot: ((ref: any, opts?: object) => Promise<string>) | null = null;
-if (Platform.OS !== "web") {
-  const vs = require("react-native-view-shot");
-  ViewShot = vs.default;
-  captureRefShot = vs.captureRef;
-}
-
-const haptic = (fn: () => Promise<void>) => {
-  fn().catch(() => {}); // no-op on web/unsupported
-};
 import type { Session } from "@supabase/supabase-js";
 import { colors, PrimaryButton, RiseIn } from "./ui";
 import { useBackHandler } from "./back";
-import { ArrowRight, Calculator, Check, Flame, Link2, PartyPopper, RotateCcw, Sparkles, StickyNote, Trophy, Unlink } from "lucide-react-native";
+import { ArrowRight, Calculator, Check, Flame, Link2, RotateCcw, Sparkles, StickyNote, Trophy, Unlink } from "lucide-react-native";
 import {
   CustomDay,
   ExerciseInsight,
@@ -45,11 +35,19 @@ import {
   SetRowInput,
   updateCustomDay,
 } from "./data";
-import { EXERCISE_DB } from "./exercises";
 import { cancelRestDone, hideWorkoutActive, scheduleRestDone, showWorkoutActive } from "./notifications";
 
+import Shot, {captureRef} from "./shot";
+import {targetKey,parseTargets,type Targets,effortLabel, validNumbers, type Effort} from "./training";
+const ViewShot=Platform.OS==="web"?null:Shot;
+const captureRefShot=Platform.OS==="web"?null:captureRef;
+
+const haptic = (fn: () => Promise<void>) => {
+  fn().catch(() => {}); // no-op on web/unsupported
+};
+
 type SetKind = "N" | "W" | "D" | "F";
-type SetRow = { weight: string; reps: string; done?: boolean; kind?: SetKind };
+type SetRow = Effort & { weight: string; reps: string; done?: boolean; kind?: SetKind };
 
 const SET_KIND_ORDER: SetKind[] = ["N", "W", "D", "F"];
 const SET_KIND_META: Record<SetKind, { title: string; color: string }> = {
@@ -141,7 +139,7 @@ function buildCoachCall(
   if (!lastSets || lastSets.length === 0) {
     return {
       headline: `First time logging this one`,
-      why: `No history yet. Start with a weight you own, aim for ${range.min}-${range.max} clean reps, and I'll take it from there next session.`,
+      why: `No history yet. Start with a weight you own, aim for ${range.min}-${range.max} clean reps, and I’ll take it from there next session.`,
       applyWeight: null,
       applyReps: null,
     };
@@ -220,7 +218,7 @@ function formatClock(totalSeconds: number) {
 
 // Set completion check: springs and fills when a set is marked done.
 function DoneCheck({ done }: { done?: boolean }) {
-  const a = useRef(new Animated.Value(done ? 1 : 0)).current;
+  const [a] = React.useState(() => new Animated.Value(done ? 1 : 0));
   useEffect(() => {
     Animated.spring(a, {
       toValue: done ? 1 : 0,
@@ -251,7 +249,7 @@ function DoneCheck({ done }: { done?: boolean }) {
 
 // Thin animated progress line under the rest bar, drains as the timer runs.
 function RestProgress({ remaining, total }: { remaining: number; total: number }) {
-  const a = useRef(new Animated.Value(1)).current;
+  const [a] = React.useState(() => new Animated.Value(1));
   const frac = total > 0 ? Math.max(0, Math.min(1, remaining / total)) : 0;
   useEffect(() => {
     Animated.timing(a, { toValue: frac, duration: 300, easing: Easing.linear, useNativeDriver: false }).start();
@@ -285,6 +283,11 @@ export function LoggerScreen({
   onHide?: (startedAt: number) => void;
 }) {
   const userId = session.user.id;
+  const entries=useLibrary(userId);
+  const [targets,setTargets]=useState<Targets>(()=>Object.create(null));
+  const [details,showDetails]=useState(false);
+  const [pendingSync,setPendingSync]=useState(false);
+  const [query,search]=useState("");
   const [exercises, setExercises] = useState<string[]>(
     Array.isArray(day.exercises) ? day.exercises : [],
   );
@@ -355,6 +358,7 @@ export function LoggerScreen({
     return true;
   });
   const [saving, setSaving] = useState(false);
+  const savingRef=useRef(false);
   // The clock only runs once the workout is actually started. Opening a split
   // used to start it, which counted minutes he never trained.
   const [started, setStarted] = useState(false);
@@ -386,7 +390,7 @@ export function LoggerScreen({
       // Fill every untouched working set so the whole exercise follows the call.
       let filled = 0;
       const nextRows = rows.map((r) => {
-        if (r.done || r.weight !== "") return r;
+        if (r.done || r.kind==="W" || r.weight !== "") return r;
         filled++;
         return {
           ...r,
@@ -394,10 +398,7 @@ export function LoggerScreen({
           ...(call.applyReps != null && r.reps === "" ? { reps: String(call.applyReps) } : {}),
         };
       });
-      if (filled === 0) {
-        const i = nextRows.length - 1;
-        nextRows[i] = { ...nextRows[i], weight: String(call.applyWeight) };
-      }
+      if (filled === 0) return cur;
       return { ...cur, [ex]: nextRows };
     });
   };
@@ -445,8 +446,15 @@ export function LoggerScreen({
     (async () => {
       try {
         const raw = await AsyncStorage.getItem(draftKey);
+        const goals=await AsyncStorage.getItem(targetKey(userId,day.id)).then(parseTargets).catch(()=>Object.create(null) as Targets);
+        setTargets(goals);
+        if(!raw)setState(Object.fromEntries(exercises.map(ex=>[ex,Array.from({length:Number(goals[ex]?.sets)||1},()=>({weight:"",reps:""}))])));
         if (raw) {
-          const parsed = JSON.parse(raw) as { sets?: SetsState; startedAt?: number };
+          const parsed = JSON.parse(raw) as { sets?: SetsState; startedAt?: number; exercises?:string[] };
+          if(day.id==="quick-workout" && Array.isArray(parsed.exercises) && parsed.exercises.length){
+            setExercises(parsed.exercises);
+            setNotice({title:"Quick workout resumed",msg:"Your unfinished exercises were restored. Add more movements or finish this workout first."});
+          }
           if (parsed.sets && typeof parsed.sets === "object") {
             setState({ ...emptyState(), ...parsed.sets });
           }
@@ -474,9 +482,9 @@ export function LoggerScreen({
     if (!hydrated) return;
     AsyncStorage.setItem(
       draftKey,
-      JSON.stringify({ sets: state, startedAt: startRef.current }),
+      JSON.stringify({ exercises,sets: state, startedAt: startRef.current }),
     ).catch(() => {});
-  }, [state, hydrated, draftKey]);
+  }, [exercises,state, hydrated, draftKey,started]);
 
   // Session timer - idle until the workout is started.
   useEffect(() => {
@@ -511,10 +519,9 @@ export function LoggerScreen({
   };
 
   const toggleSetDone = (ex: string, idx: number) => {
-    let marking = false;
+    const marking = !state[ex]?.[idx]?.done;
     setState((s) => {
-      const row = s[ex]?.[idx];
-      marking = !(row?.done ?? false);
+
       return {
         ...s,
         [ex]: s[ex].map((r, i) => (i === idx ? { ...r, done: marking } : r)),
@@ -593,6 +600,7 @@ export function LoggerScreen({
 
   const persistExercises = async (next: string[]) => {
     setExercises(next);
+    if(day.id==="quick-workout")return;
     try {
       await updateCustomDay(day.id, userId, { exercises: next });
     } catch {
@@ -650,7 +658,7 @@ export function LoggerScreen({
         const reps = r.reps === "" ? null : Number(r.reps);
         if (w === null && reps === null) return;
         setNumber += 1;
-        rows.push({ exercise_name: ex, set_number: setNumber, weight: w, reps });
+        rows.push({ exercise_name: ex, set_number: setNumber, weight: w, reps, detail:effortLabel(r) });
       });
     }
     return rows;
@@ -691,10 +699,17 @@ export function LoggerScreen({
   };
 
   const save = async () => {
-    if (saving) return;
+    if (savingRef.current || !hydrated) return;
+    if(exercises.some(ex=>(state[ex]??[]).some(r=>!validNumbers(r)))){
+      setReviewOpen(false);
+      setNotice({title:"Check your numbers",msg:"Use whole reps and RIR, decimal weights and RPE between 0 and 10."});
+      return;
+    }
+    savingRef.current=true;
     setSaving(true);
     try {
-      await saveWorkoutSession(userId, day.id, day.name, rows);
+      const synced=await saveWorkoutSession(userId, day.id, day.name, rows);
+      setPendingSync(!synced);
       await AsyncStorage.removeItem(draftKey).catch(() => {});
       void hideWorkoutActive();
       void cancelRestDone();
@@ -714,6 +729,7 @@ export function LoggerScreen({
       }
       const topLifts = [...bestByEx.entries()].sort((a, b) => b[1].weight - a[1].weight).slice(0, 3);
       const lines = [
+        ...(synced?[]:["Saved on device · sync pending"]),
         `${day.name}`,
         `Volume: ${Math.round(totalVolume).toLocaleString()} kg`,
         `${rows.length} sets · ${totalReps} reps`,
@@ -746,10 +762,12 @@ export function LoggerScreen({
         msg: e instanceof Error ? e.message : "Check your connection and try again.",
       });
     } finally {
+      savingRef.current=false;
       setSaving(false);
     }
   };
 
+  if(!hydrated)return <View style={styles.screen}><Text style={{color:colors.foreground,padding:24}}>Loading workout…</Text></View>;
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -804,12 +822,13 @@ export function LoggerScreen({
                   <Text style={styles.menuDots}>⋯</Text>
                 </Pressable>
               </View>
+              {(targets[ex]?.sets||targets[ex]?.reps)&&<Text style={{color:colors.brand,marginVertical:8}}>Plan · {targets[ex].sets||"–"} sets × {targets[ex].reps||"–"} reps</Text>}
               {coachEnabled ? (
               <View style={styles.coachBox}>
                 <View style={styles.coachTopRow}>
                   <View style={styles.coachLabelRow}>
                     <Sparkles size={11} color={colors.brand} />
-                    <Text style={styles.coachLabel}>COACH'S CALL</Text>
+                    <Text style={styles.coachLabel}>COACH’S CALL</Text>
                   </View>
                   <View style={styles.intensityRow}>
                     {(Object.keys(INTENSITY_META) as Intensity[]).map((k) => (
@@ -888,7 +907,7 @@ export function LoggerScreen({
                     <View style={styles.platesBox}>
                       {!working ? (
                         <Text style={styles.platesHint}>
-                          Enter your working weight above and I'll lay out the ramp.
+                          Enter your working weight above and I’ll lay out the ramp.
                         </Text>
                       ) : (
                         <>
@@ -943,7 +962,7 @@ export function LoggerScreen({
                           </View>
                           {remainder > 0 && (
                             <Text style={styles.platesHint}>
-                              {remainder} kg can't be loaded with standard plates.
+                              {remainder} kg can’t be loaded with standard plates.
                             </Text>
                           )}
                         </>
@@ -959,8 +978,8 @@ export function LoggerScreen({
                 <View style={{ width: 22 }} />
               </View>
               {(state[ex] ?? []).map((r, idx) => (
+                <React.Fragment key={idx}>
                 <View
-                  key={idx}
                   style={[
                     styles.setRow,
                     r.done && styles.setRowDone,
@@ -1010,7 +1029,16 @@ export function LoggerScreen({
                     <Text style={styles.removeSet}>×</Text>
                   </Pressable>
                 </View>
+                {details&&r.kind!=="W"&&<View style={{flexDirection:"row",gap:12,paddingVertical:6}}>
+                  {(["rpe","rir"] as const).map(field=><TextInput key={field} accessibilityLabel={field.toUpperCase()+" set "+(idx+1)}
+                    style={[styles.setInput,{flex:1}]} placeholder={field.toUpperCase()} placeholderTextColor={colors.mutedForeground}
+                    keyboardType="decimal-pad" value={r[field]??""} onChangeText={v=>update(ex,idx,field,v)}/>)}
+                </View>}
+                </React.Fragment>
               ))}
+              <Pressable style={{paddingVertical:12}} onPress={()=>showDetails(v=>!v)}>
+                <Text style={{color:colors.mutedForeground}}>{details?"Hide effort":"Track RPE & RIR"} · device only</Text>
+              </Pressable>
               <Pressable onPress={() => addSet(ex)} style={styles.addSet}>
                 <Text style={styles.addSetText}>+ Add set</Text>
               </Pressable>
@@ -1279,6 +1307,7 @@ export function LoggerScreen({
             <Text style={styles.centerTitle}>
               {savedPRs.length > 0 ? "New PR!" : "Workout saved"}
             </Text>
+            {pendingSync&&<Text style={styles.centerBody}>Saved on device · sync pending</Text>}
             {savedCard ? (
               <View style={{ alignItems: "center", marginVertical: 10 }}>
                 {ViewShot ? (
@@ -1337,7 +1366,7 @@ export function LoggerScreen({
           <View style={styles.centerCard}>
             <Text style={styles.centerTitle}>Reset session?</Text>
             <Text style={styles.centerBody}>
-              Clear all current inputs and stop the timer? This won't affect saved history.
+              Clear all current inputs and stop the timer? This won’t affect saved history.
             </Text>
             <View style={styles.centerButtons}>
               <Pressable onPress={() => setResetOpen(false)} style={styles.centerGhost}>
@@ -1375,8 +1404,9 @@ export function LoggerScreen({
         <Pressable style={styles.sheetBackdrop} onPress={() => setAddOpen(false)}>
           <View style={styles.sheet}>
             <Text style={styles.sheetTitle}>Add exercise</Text>
+            <TextInput value={query} onChangeText={search} style={{padding:14,color:colors.foreground}} placeholder="Search library" placeholderTextColor={colors.mutedForeground}/>
             <ScrollView style={{ maxHeight: 400 }}>
-              {EXERCISE_DB.filter((e) => !exercises.includes(e.name)).map((e) => (
+              {searchLibrary(entries,query,"All","Any equipment").filter((e) => !exercises.includes(e.name)).map((e) => (
                 <Pressable
                   key={e.name}
                   style={styles.sheetItem}
@@ -1398,7 +1428,7 @@ export function LoggerScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   topBar: {
     flexDirection: "row",
@@ -1472,7 +1502,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   removeSet: { color: colors.mutedForeground, fontSize: 20, width: 22, textAlign: "center" },
-  setRowDone: { backgroundColor: "#c8f2cb10", borderRadius: 10 },
+  setRowDone: { backgroundColor: "#e6723610", borderRadius: 10 },
   setCheck: {
     width: 34,
     height: 34,
@@ -1498,13 +1528,13 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingVertical: 7,
   },
-  toolChipOn: { borderColor: "#c8f2cb55", backgroundColor: "#c8f2cb12" },
+  toolChipOn: { borderColor: "#e6723655", backgroundColor: "#e6723612" },
   toolChipText: { color: colors.mutedForeground, fontSize: 12, fontWeight: "600" },
   toolChipTextOn: { color: colors.primary },
   noteLine: {
     marginTop: 8,
     borderLeftWidth: 2,
-    borderLeftColor: "#c8f2cb55",
+    borderLeftColor: "#e6723655",
     paddingLeft: 10,
     paddingVertical: 2,
   },
@@ -1552,7 +1582,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
-  restPresetActive: { borderColor: colors.primary, backgroundColor: "#c8f2cb15" },
+  restPresetActive: { borderColor: colors.primary, backgroundColor: "#e6723615" },
   restPresetText: { color: colors.mutedForeground, fontSize: 12, fontWeight: "700" },
   restPresetTextActive: { color: colors.primary },
   bottomBar: {
@@ -1592,7 +1622,7 @@ const styles = StyleSheet.create({
   exHeaderRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   exMenuDots: { color: colors.mutedForeground, fontSize: 18, fontWeight: "700", paddingHorizontal: 4 },
   prBadge: {
-    backgroundColor: "#c8f2cb33",
+    backgroundColor: "#e6723633",
     borderRadius: 999,
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -1671,7 +1701,7 @@ const styles = StyleSheet.create({
   platesHint: { color: colors.mutedForeground, fontSize: 12 },
   platesChips: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 },
   plateChip: {
-    backgroundColor: "#c8f2cb26",
+    backgroundColor: "#e6723626",
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -1750,4 +1780,4 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   centerDangerText: { color: "#101411", fontSize: 15, fontWeight: "700" },
-});
+}));

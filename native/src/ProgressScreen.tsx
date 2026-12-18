@@ -1,3 +1,4 @@
+import { themed } from "./theme";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -57,7 +58,8 @@ function BodySection({ userId }: { userId: string }) {
   }, [userId]);
 
   useEffect(() => {
-    void load();
+    const id=setTimeout(() => void load(),0);
+    return ()=>clearTimeout(id);
   }, [load]);
 
   const latest = rows[0];
@@ -253,10 +255,6 @@ function LineChart({
   );
 }
 
-const MONTHS = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
 
 export function ProgressScreen({ session }: { session: Session }) {
   const userId = session.user.id;
@@ -281,7 +279,8 @@ export function ProgressScreen({ session }: { session: Session }) {
   }, [userId, exercise]);
 
   useEffect(() => {
-    void load();
+    const id=setTimeout(() => void load(),0);
+    return ()=>clearTimeout(id);
   }, [load]);
 
   const onRefresh = async () => {
@@ -431,6 +430,14 @@ export function ProgressScreen({ session }: { session: Session }) {
               </RiseIn>
             )}
 
+            {data.muscleSets.length>0&&<View style={{padding:16,marginVertical:12,backgroundColor:colors.card,borderRadius:14,gap:10}}>
+              <Text style={styles.chartTitle}>Sets by primary muscle</Text>
+              <Text style={styles.subtitle}>This month · unmatched movements appear under Other</Text>
+              {data.muscleSets.map(([name,count])=><View key={name}>
+                <Text style={{color:colors.foreground}}>{name} · {count}</Text>
+                <View style={{height:5,borderRadius:3,marginTop:5,backgroundColor:colors.brand,width:`${100*count/data.muscleSets[0][1]}%`}}/>
+              </View>)}
+            </View>}
             {/* Personal records: one clean list */}
             {data.prBoard.length > 0 && (
               <RiseIn delay={340}>
@@ -506,7 +513,7 @@ export function ProgressScreen({ session }: { session: Session }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   scroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 32 },
   title: {
@@ -769,4 +776,4 @@ const styles = StyleSheet.create({
   emptyIcon: { fontSize: 28 },
   emptyTitle: { color: colors.foreground, fontSize: 16, fontWeight: "700", marginTop: 10 },
   emptySub: { color: colors.mutedForeground, fontSize: 13, marginTop: 4, textAlign: "center" },
-});
+}));

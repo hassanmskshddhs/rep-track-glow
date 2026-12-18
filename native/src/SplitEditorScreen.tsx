@@ -1,3 +1,5 @@
+import {targetKey,validTarget,parseTargets,type Targets} from "./training";
+import { themed } from "./theme";
 import React, { useMemo, useState, useEffect } from "react";
 import {
   KeyboardAvoidingView,
@@ -22,24 +24,40 @@ import { EXERCISE_DB, MUSCLE_GROUPS } from "./exercises";
 const ACCENT_OPTIONS = ["push", "pull", "legs", "upper", "primary"] as const;
 
 export function SplitEditorScreen({
+  initialName="",
+  initialExercises = [],
   session,
   existing,
   onDone,
   onBack,
 }: {
+  initialName?:string;
+  initialExercises?: string[];
   session: Session;
   existing: CustomDay | null;
   onDone: () => void;
   onBack: () => void;
 }) {
   const userId = session.user.id;
-  const [name, setName] = useState(existing?.name ?? "");
+  const [name, setName] = useState(existing?.name ?? initialName);
   const [subtitle, setSubtitle] = useState(existing?.subtitle ?? "");
   const [accent, setAccent] = useState(existing?.accent ?? "primary");
   const [muscleGroups, setMuscleGroups] = useState<string[]>(existing?.muscle_groups ?? []);
-  const [exercises, setExercises] = useState<string[]>(existing?.exercises ?? []);
-  const [saving, setSaving] = useState(false);
+  const [exercises, setExercises] = useState<string[]>(existing?.exercises ?? initialExercises);
   const [error, setError] = useState<string | null>(null);
+  const [targets,setTargets]=useState<Targets>(()=>Object.create(null));
+  const [targetsReady,loaded]=useState(!existing);
+  const routineId=existing?.id;
+  useEffect(()=>{
+    if(!routineId)return;
+    let live=true;
+    AsyncStorage.getItem(targetKey(userId,routineId)).then(raw=>{
+      const saved=parseTargets(raw);
+      if(live){setTargets(saved);loaded(true);}
+    }).catch(()=>{if(live)setError("Could not read targets. Reopen this routine to retry.");});
+    return ()=>{live=false;};
+  },[routineId,userId]);
+  const [saving, setSaving] = useState(false);
 
   // exercise picker state
   const [q, setQ] = useState("");
@@ -55,8 +73,7 @@ export function SplitEditorScreen({
   const [writing, setWriting] = useState(false);
   useEffect(() => {
     let live = true;
-    setReady(false);
-    setCustomList([]);
+
     AsyncStorage.getItem(libraryKey).then(raw => {
       const items = readList<Entry>(raw, e => Array.isArray(e.muscles) && e.muscles.every(m => typeof m === "string"));
       if (live) { setCustomList(items); setReady(true); }
@@ -118,6 +135,12 @@ export function SplitEditorScreen({
       setError("Add at least one exercise.");
       return;
     }
+    if(!targetsReady||saving)return;
+    const selected=Object.fromEntries(exercises.map(ex=>[ex,targets[ex]??{sets:"",reps:""}]));
+    if(!Object.values(selected).every(validTarget)){
+      Alert.alert("Check targets","Use 1–50 sets and 1–9999 reps or leave blank.");
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -128,10 +151,15 @@ export function SplitEditorScreen({
         muscle_groups: muscleGroups,
         exercises,
       };
+      let id=existing?.id;
       if (existing) {
         await updateCustomDay(existing.id, userId, payload);
       } else {
-        await createCustomDay(userId, payload);
+        id=(await createCustomDay(userId, payload)).id;
+      }
+      if(id){
+        try{await AsyncStorage.setItem(targetKey(userId,id),JSON.stringify(selected));}
+        catch{Alert.alert("Routine saved","Local set targets could not be saved.");}
       }
       onDone();
     } catch (e) {
@@ -211,7 +239,8 @@ export function SplitEditorScreen({
         <View style={styles.section}>
           <Text style={styles.label}>EXERCISES ({exercises.length})</Text>
           {exercises.map((ex, i) => (
-            <View key={`${ex}-${i}`} style={styles.exItem}>
+            <View key={ex}>
+            <View style={styles.exItem}>
               <View style={styles.exOrderCol}>
                 <Pressable onPress={() => moveEx(i, -1)} hitSlop={6} accessibilityLabel="Move up">
                   <ChevronUp size={14} color={colors.mutedForeground} />
@@ -234,8 +263,16 @@ export function SplitEditorScreen({
                 <Trash2 size={15} color={colors.mutedForeground} />
               </Pressable>
             </View>
+            <View style={{flexDirection:"row",gap:10,marginVertical:6}}>
+              {(["sets","reps"] as const).map(field=><TextInput key={field}
+                accessibilityLabel={ex+" target "+field} placeholder={"Target "+field} keyboardType="number-pad"
+                placeholderTextColor={colors.mutedForeground} style={[styles.input,{flex:1}]}
+                editable={targetsReady} value={targets[ex]?.[field]??""}
+                onChangeText={v=>setTargets(prev=>({...prev,[ex]:{...(prev[ex]??{sets:"",reps:""}),[field]:v}}))}/>)}
+            </View>
+            </View>
           ))}
-
+          <Text style={{color:colors.mutedForeground}}>Optional targets are saved on this device.</Text>
           <View style={styles.searchRow}>
             <TextInput
               style={[styles.input, { flex: 1 }]}
@@ -307,7 +344,7 @@ export function SplitEditorScreen({
 
         <View style={{ height: 12 }} />
         <PrimaryButton
-          label={saving ? "Saving…" : existing ? "Save changes" : "Create split"}
+          label={!targetsReady?"Waiting for targets…":saving ? "Saving…" : existing ? "Save changes" : "Create split"}
           onPress={saving ? () => {} : submit}
         />
         <Pressable onPress={onBack} style={styles.backLink}>
@@ -315,7 +352,7 @@ export function SplitEditorScreen({
         </Pressable>
       </ScrollView>
 
-      <Modal onRequestClose={() => !writing && setCustomOpen(false)} visible={customOpen} transparent animationType="fade">
+      <Modal onRequestClose={() => {if(!writing)setCustomOpen(false);}} visible={customOpen} transparent animationType="fade">
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Custom exercise</Text>
@@ -357,7 +394,7 @@ export function SplitEditorScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   scroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40 },
   title: {
@@ -421,7 +458,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
-  mgChipOn: { borderColor: colors.primary, backgroundColor: "#c8f2cb26" },
+  mgChipOn: { borderColor: colors.primary, backgroundColor: "#e6723626" },
   mgChipText: { color: colors.mutedForeground, fontSize: 12, fontWeight: "600" },
   mgChipTextOn: { color: colors.primary },
   exItem: {
@@ -480,7 +517,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#303b3355",
+    borderBottomColor: "#86868644",
   },
   libName: { color: colors.foreground, fontSize: 14, flex: 1 },
   libCheck: { color: colors.mutedForeground, fontSize: 16, fontWeight: "700", marginLeft: 8 },
@@ -511,4 +548,4 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   modalPrimaryText: { color: colors.primaryForeground, fontSize: 15, fontWeight: "700" },
-});
+}));

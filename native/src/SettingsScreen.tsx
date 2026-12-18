@@ -1,3 +1,4 @@
+import {AppearancePicker, themed } from "./theme";
 import React, { useEffect, useState } from "react";
 import {
   Image,
@@ -251,6 +252,7 @@ export function SettingsScreen({
         </RiseIn>
         <RiseIn delay={80}>
           <Text style={styles.title}>Settings</Text>
+          <AppearancePicker/>
         </RiseIn>
 
         <RiseIn delay={140}>
@@ -382,7 +384,7 @@ export function SettingsScreen({
                 <Sparkles size={16} color={colors.brand} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.rowTitle}>Coach's Call</Text>
+                <Text style={styles.rowTitle}>Coach’s Call</Text>
                 <Text style={styles.rowSub}>
                   Weight suggestions with the reason behind them, while you log.
                 </Text>
@@ -501,7 +503,7 @@ export function SettingsScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   scroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40 },
   title: {
@@ -526,7 +528,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: "#c8f2cb26",
+    backgroundColor: "#e6723626",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -613,7 +615,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 10,
-    backgroundColor: "#c8f2cb1f",
+    backgroundColor: "#e672361f",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -702,4 +704,4 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   centerGhostText: { color: colors.mutedForeground, fontSize: 15, fontWeight: "700" },
-});
+}));

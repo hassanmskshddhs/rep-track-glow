@@ -1,3 +1,4 @@
+import { themed } from "./theme";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   FlatList,
@@ -213,10 +214,11 @@ export function CoachScreen({ session, onBack }: { session: Session; onBack: () 
 
   const reload = useCallback(async () => {
     setThreads(await readThreads(session.user.id));
-  }, []);
+  }, [session.user.id]);
 
   useEffect(() => {
-    void reload();
+    const id=setTimeout(() => void reload(),0);
+    return ()=>clearTimeout(id);
   }, [reload]);
 
   const openChat = async (id: string | null) => {
@@ -578,7 +580,7 @@ export function CoachScreen({ session, onBack }: { session: Session; onBack: () 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   backText: { color: colors.mutedForeground, fontSize: 15, fontWeight: "600" },
   coachHeader: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 20 },
@@ -744,4 +746,4 @@ const styles = StyleSheet.create({
   dangerButtonText: { color: colors.destructive, fontSize: 15, fontWeight: "700" },
   okButton: { backgroundColor: colors.primary, borderRadius: 12, paddingHorizontal: 18, paddingVertical: 10 },
   okButtonText: { color: colors.primaryForeground, fontSize: 15, fontWeight: "700" },
-});
+}));

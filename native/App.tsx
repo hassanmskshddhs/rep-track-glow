@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from "react";
-import {
+import {useTheme, themed } from "./src/theme";
+import {Library,Action} from "./src/TrainingTools";
+import {quickDay} from "./src/training";
+import {Alert,
   Animated,
   BackHandler,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   SafeAreaView,
@@ -12,14 +13,13 @@ import {
   TextInput,
   View,
 } from "react-native";
+import {BookOpen, CalendarDays, Dumbbell, LockKeyhole, Mail, TrendingUp } from "lucide-react-native";
+import React, { useEffect, useState } from "react";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
-import { runTopBackHandler, useBackHandler } from "./src/back";
-import { Apple, CalendarDays, Dumbbell, LockKeyhole, Mail, ScrollText, Settings as SettingsIcon, TrendingUp } from "lucide-react-native";
+import { runTopBackHandler } from "./src/back";
 import { StatusBar } from "expo-status-bar";
 import * as WebBrowser from "expo-web-browser";
 import * as AuthSession from "expo-auth-session";
-
-WebBrowser.maybeCompleteAuthSession();
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./src/supabase";
 import { AnimatedPressable, colors, haptic, PrimaryButton, RiseIn, Wordmark } from "./src/ui";
@@ -38,7 +38,11 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { CustomDay } from "./src/data";
 import { reportCrash, subscribeCrash } from "./src/crash";
 
-type TabKey = "train" | "plan" | "history" | "progress" | "fuel" | "settings";
+import type { LucideIcon } from "lucide-react-native";
+
+WebBrowser.maybeCompleteAuthSession();
+
+type TabKey = "library" | "train" | "plan" | "history" | "progress" | "fuel" | "settings";
 
 function WelcomeScreen({ onStart }: { onStart: () => void }) {
   return (
@@ -236,15 +240,11 @@ function AuthScreen({
   );
 }
 
-import type { LucideIcon } from "lucide-react-native";
-
 const TABS: { key: TabKey; label: string; icon: LucideIcon }[] = [
-  { key: "train", label: "Train", icon: Dumbbell },
-  { key: "plan", label: "Plan", icon: CalendarDays },
-  { key: "history", label: "History", icon: ScrollText },
-  { key: "progress", label: "Progress", icon: TrendingUp },
-  { key: "fuel", label: "Fuel", icon: Apple },
-  { key: "settings", label: "Settings", icon: SettingsIcon },
+  { key: "train", label: "Today", icon: Dumbbell },
+  { key: "plan", label: "Programs", icon: CalendarDays },
+  { key: "library", label: "Library", icon: BookOpen },
+  { key: "progress", label: "Logbook", icon: TrendingUp },
 ];
 
 /** One tab item: the active pill fades in and every tap springs. */
@@ -269,10 +269,10 @@ function TabItem({
     >
       <Icon
         size={21}
-        color={active ? colors.primary : colors.mutedForeground}
+        color={active ? colors.brand : colors.mutedForeground}
         strokeWidth={active ? 2.4 : 1.8}
       />
-      <Text style={[tabStyles.label, active && { color: colors.primary }]}>{t.label}</Text>
+      <Text style={[tabStyles.label, active && { color: colors.brand }]}>{t.label}</Text>
     </AnimatedPressable>
   );
 }
@@ -288,13 +288,13 @@ function TabBar({
   return (
     <SafeAreaView style={tabStyles.bar}>
       {TABS.map((t) => (
-        <TabItem key={t.key} t={t} active={tab === t.key} onChange={onChange} />
+        <TabItem key={t.key} t={t} active={(tab==="history"?"progress":tab==="fuel"||tab==="settings"?"train":tab)===t.key} onChange={onChange} />
       ))}
     </SafeAreaView>
   );
 }
 
-const bannerStyles = StyleSheet.create({
+const bannerStyles = themed(() => StyleSheet.create({
   bar: {
     flexDirection: "row",
     alignItems: "center",
@@ -303,7 +303,7 @@ const bannerStyles = StyleSheet.create({
     marginBottom: 10,
     backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: "#c8f2cb44",
+    borderColor: "#e6723644",
     borderRadius: 18,
     paddingHorizontal: 14,
     paddingVertical: 11,
@@ -312,31 +312,23 @@ const bannerStyles = StyleSheet.create({
   title: { color: colors.foreground, fontSize: 14, fontWeight: "700" },
   sub: { color: colors.mutedForeground, fontSize: 11, marginTop: 2 },
   time: { color: colors.primary, fontSize: 18, fontWeight: "800" },
-});
+}));
 
-const tabStyles = StyleSheet.create({
+const tabStyles = themed(() => StyleSheet.create({
   bar: {
     flexDirection: "row",
     backgroundColor: colors.card,
-    marginHorizontal: 14,
-    marginBottom: 12,
-    borderRadius: 26,
-    borderWidth: 1,
+    borderTopWidth: 1,
     borderColor: colors.border,
-    shadowColor: "#000",
-    shadowOpacity: 0.35,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 8,
   },
   item: { flex: 1, alignItems: "center", paddingVertical: 9, gap: 3, margin: 4, borderRadius: 20 },
-  itemActive: { backgroundColor: "#c8f2cb1a" },
+  itemActive: { backgroundColor: "#e672361a" },
   label: { color: colors.mutedForeground, fontSize: 10, fontWeight: "700" },
-});
+}));
 
 /** Launch splash: wordmark fades in, brand bar pulses while we restore. */
 function SplashMark() {
-  const pulse = useRef(new Animated.Value(0.3)).current;
+  const [pulse] = React.useState(() => new Animated.Value(0.3));
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
@@ -408,6 +400,9 @@ class CrashBoundary extends React.Component<
 }
 
 function AppInner() {
+  const light = useTheme();
+  const [seedName,setSeedName]=useState("");
+  const [seed,setSeed]=useState<string[]>([]);
   const [screen, setScreen] = useState<"welcome" | "auth">("welcome");
   const [session, setSession] = useState<Session | null>(null);
   const [restoring, setRestoring] = useState(true);
@@ -465,6 +460,7 @@ function AppInner() {
       setRestoring(false);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
+      if(!s){setSeedName("");setSeed([]);setActiveDay(null);setEditingSplit(null);setLoggerHidden(false);setCoachOpen(false);setTab("train");setOnboarded(null);}
       setSession(s);
     });
     return () => sub.subscription.unsubscribe();
@@ -472,7 +468,7 @@ function AppInner() {
 
   useEffect(() => {
     if (!session) {
-      setOnboarded(null);
+
       return;
     }
     // Notifications are only touched when a workout actually starts: loading
@@ -483,12 +479,20 @@ function AppInner() {
       .catch(() => setOnboarded(true));
   }, [session]);
 
+  const openWorkout = (d: CustomDay) => {
+    if(activeDay && loggerHidden && (activeDay.id!==d.id || d.id==="quick-workout")){
+      Alert.alert("Workout in progress","Resume or finish your saved workout first.");
+      return;
+    }
+    setLoggerHidden(false);
+    setActiveDay(d);
+  };
   const insets = useSafeAreaInsets();
 
   if (restoring || (session && onboarded === null)) {
     return (
       <View style={[styles.flex, { justifyContent: "center", alignItems: "center" }]}>
-        <StatusBar style="light" />
+        <StatusBar style={light?"dark":"light"} />
         <SplashMark />
       </View>
     );
@@ -496,12 +500,12 @@ function AppInner() {
 
   return (
     <View style={[styles.flex, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-      <StatusBar style="light" />
+      <StatusBar style={light?"dark":"light"} />
       {session && editingSplit ? (
-        <SplitEditorScreen
+        <SplitEditorScreen key={session.user.id} initialExercises={seed} initialName={seedName}
           session={session}
           existing={editingSplit === "new" ? null : editingSplit}
-          onDone={() => setEditingSplit(null)}
+          onDone={() => {setEditingSplit(null);setTab("plan");}}
           onBack={() => setEditingSplit(null)}
         />
       ) : session && onboarded === false ? (
@@ -527,19 +531,27 @@ function AppInner() {
         <>
           {/* keyed remount gives every tab switch a soft rise-in */}
           <RiseIn key={tab} style={styles.flex}>
-            {tab === "train" ? (
-            <TrainScreen
+            {(tab==="progress"||tab==="history")&&<View style={{flexDirection:"row",gap:8,paddingHorizontal:16}}>
+              <Action label="Progress" selected={tab==="progress"} run={()=>setTab("progress")}/>
+              <Action label="History" selected={tab==="history"} run={()=>setTab("history")}/>
+            </View>}
+            {(tab==="settings"||tab==="fuel")&&<Action label="‹ Today" run={()=>setTab("train")}/>}
+            {tab==="library" ? (
+              <Library uid={session.user.id} start={names=>openWorkout(quickDay(session.user.id,names))}
+                build={names=>{setSeedName("");setSeed(names);setEditingSplit("new");}}/>
+            ) : tab === "train" ? (
+            <TrainScreen onBrowse={() => setTab("library")} onProfile={() => setTab("settings")} onFuel={() => setTab("fuel")}
               session={session}
-              onOpenDay={(d) => setActiveDay(d)}
+              onOpenDay={openWorkout}
               onOpenCoach={() => setCoachOpen(true)}
-              onNewSplit={() => setEditingSplit("new")}
+              onNewSplit={() => {setSeedName("");setSeed([]);setEditingSplit("new");}}
               onEditSplit={(d) => setEditingSplit(d)}
             />
           ) : tab === "plan" ? (
-            <PlanScreen
+            <PlanScreen onBuild={(name,items)=>{setSeedName(name);setSeed(items);setEditingSplit("new");}}
               session={session}
-              onOpenDay={(d) => setActiveDay(d)}
-              onNewSplit={() => setEditingSplit("new")}
+              onOpenDay={openWorkout}
+              onNewSplit={() => {setSeedName("");setSeed([]);setEditingSplit("new");}}
               onEditSplit={(d) => setEditingSplit(d)}
             />
           ) : tab === "history" ? (
@@ -589,7 +601,7 @@ function AppInner() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1, backgroundColor: colors.background },
   crashScreen: {
     flex: 1,
@@ -715,7 +727,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brand,
     marginTop: 20,
   },
-});
+}));
 
 export default function App() {
   return (

@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true
     },
@@ -46,6 +46,14 @@
         {
           "icon": "./assets/android-icon-monochrome.png",
           "color": "#c8f2cb"
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Scan food barcodes when you choose Scan.",
+          "recordAudioAndroid": false,
+          "microphonePermission": false
         }
       ]
     ]

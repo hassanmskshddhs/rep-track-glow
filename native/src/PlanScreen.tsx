@@ -1,3 +1,6 @@
+import {templates} from "./training";
+import {Rotation,Action} from "./TrainingTools";
+import { themed } from "./theme";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -16,7 +19,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Session } from "@supabase/supabase-js";
 import { AnimatedPressable, colors, RiseIn, Wordmark } from "./ui";
 import { useBackHandler } from "./back";
-import { ChevronDown, Sparkles, Trash2 } from "lucide-react-native";
+import { ChevronDown, Sparkles } from "lucide-react-native";
 import {
   ACCENT_COLORS,
   CustomDay,
@@ -34,11 +37,13 @@ export function PlanScreen({
   session,
   onOpenDay,
   onNewSplit,
+  onBuild,
   onEditSplit,
 }: {
   session: Session;
   onOpenDay: (day: CustomDay) => void;
   onNewSplit: () => void;
+  onBuild:(name:string,items:string[])=>void;
   onEditSplit: (day: CustomDay) => void;
 }) {
   const userId = session.user.id;
@@ -90,7 +95,8 @@ export function PlanScreen({
   }, [userId, scheduleKey, programsKey]);
 
   useEffect(() => {
-    void load();
+    const id=setTimeout(() => void load(),0);
+    return ()=>clearTimeout(id);
   }, [load]);
 
   const onRefresh = async () => {
@@ -173,7 +179,7 @@ export function PlanScreen({
         </RiseIn>
         <RiseIn delay={100}>
           <Text style={styles.eyebrow}>YOUR TRAINING, ORGANISED</Text>
-          <Text style={styles.title}>Plan</Text>
+          <Text style={styles.title}>Programs</Text>
           <Text style={styles.subtitle}>Your routines. Ready when you are.</Text>
         </RiseIn>
 
@@ -196,6 +202,10 @@ export function PlanScreen({
                   </AnimatedPressable>
                 </View>
               </View>
+              <Text style={styles.weekSub}>Editable starting points</Text>
+              <ScrollView horizontal contentContainerStyle={{gap:8,paddingBottom:12}}>
+                {templates.map(t=><Action key={t.name} label={t.name} run={()=>onBuild(t.name,t.exercises)}/>)}
+              </ScrollView>
               <View style={styles.routineList}>
                 {days.map((s) => {
                   const accent = getSplitAccent(s.name, s.muscle_groups, s.accent ?? "primary");
@@ -243,6 +253,7 @@ export function PlanScreen({
             </RiseIn>
 
             <RiseIn delay={240}>
+              <Rotation uid={userId} days={days}/>
               <Text style={styles.sectionTitle}>Your week</Text>
               <Text style={styles.weekSub}>
                 Optional schedule. Saved on this device, separate from your workout history.
@@ -342,6 +353,12 @@ export function PlanScreen({
               }}
             >
               <Text style={styles.sheetItemText}>Edit</Text>
+            </Pressable>
+            <Pressable style={styles.sheetItem} onPress={()=>{
+              if(menuFor)onBuild(menuFor.name+" copy",menuFor.exercises??[]);
+              setMenuFor(null);
+            }}>
+              <Text style={styles.sheetItemText}>Copy exercises to new routine</Text>
             </Pressable>
             <Pressable
               style={styles.sheetItem}
@@ -448,7 +465,7 @@ export function PlanScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   scroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 32 },
   eyebrow: {
@@ -605,4 +622,4 @@ const styles = StyleSheet.create({
     marginTop: 28,
   },
   newButtonText: { color: colors.foreground, fontSize: 13, fontWeight: "700" },
-});
+}));

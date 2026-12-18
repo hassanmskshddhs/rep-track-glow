@@ -1,3 +1,4 @@
+import { themed } from "./theme";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Trophy, Flame, Dumbbell } from "lucide-react-native";
@@ -83,7 +84,7 @@ export function ShareCard({ data }: { data: ShareCardData }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   card: {
     width: SHARE_CARD_WIDTH,
     backgroundColor: colors.background,
@@ -136,4 +137,4 @@ const styles = StyleSheet.create({
   liftValue: { color: colors.foreground, fontSize: 14, fontWeight: "700" },
   footer: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 18 },
   footerText: { color: colors.mutedForeground, fontSize: 12 },
-});
+}));

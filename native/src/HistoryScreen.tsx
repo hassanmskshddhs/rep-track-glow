@@ -1,3 +1,4 @@
+import { themed } from "./theme";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -69,7 +70,7 @@ function computePRs(sessions: SessionWithSets[]): Map<string, Set<string>> {
 
 // PR badge pops in with a spring instead of appearing statically.
 function PrBadge() {
-  const a = useRef(new Animated.Value(0)).current;
+  const [a] = React.useState(() => new Animated.Value(0));
   useEffect(() => {
     Animated.spring(a, { toValue: 1, useNativeDriver: true, speed: 16, bounciness: 14 }).start();
   }, [a]);
@@ -113,13 +114,7 @@ export function HistoryScreen({ session }: { session: Session }) {
     };
   }, []);
 
-  useBackHandler(!!(renaming || deleting || undoDelete), () => {
-    if (renaming) setRenaming(null);
-    else if (deleting) setDeleting(null);
-    else if (undoDelete) undoPendingDelete();
-    else return false;
-    return true;
-  });
+
 
   const load = useCallback(async () => {
     const [d, h] = await Promise.all([getCustomDays(userId), getHistorySessions(userId)]);
@@ -128,7 +123,8 @@ export function HistoryScreen({ session }: { session: Session }) {
   }, [userId]);
 
   useEffect(() => {
-    void load();
+    const id=setTimeout(() => void load(),0);
+    return ()=>clearTimeout(id);
   }, [load]);
 
   const onRefresh = async () => {
@@ -190,6 +186,13 @@ export function HistoryScreen({ session }: { session: Session }) {
       });
     }
   };
+  useBackHandler(!!(renaming || deleting || undoDelete), () => {
+    if (renaming) setRenaming(null);
+    else if (deleting) setDeleting(null);
+    else if (undoDelete) undoPendingDelete();
+    else return false;
+    return true;
+  });
 
   return (
     <View style={styles.screen}>
@@ -279,7 +282,7 @@ export function HistoryScreen({ session }: { session: Session }) {
                           <View key={x.id} style={styles.chip}>
                             <Text style={styles.chipText}>
                               <Text style={styles.chipNum}>{x.set_number}.</Text>{" "}
-                              {x.weight ?? "—"}kg × {x.reps ?? "—"}
+                              {x.weight ?? "—"}kg × {x.reps ?? "—"}{x.detail?" · "+x.detail:""}
                             </Text>
                           </View>
                         ))}
@@ -351,7 +354,7 @@ export function HistoryScreen({ session }: { session: Session }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   undoBar: {
     position: "absolute",
@@ -425,7 +428,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 10,
-    backgroundColor: "#c8f2cb22",
+    backgroundColor: "#e6723622",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -437,11 +440,11 @@ const styles = StyleSheet.create({
   cardHeaderRight: { alignItems: "flex-end", gap: 6 },
   setCount: { color: colors.mutedForeground, fontSize: 12 },
   trash: { fontSize: 15, color: colors.mutedForeground },
-  exRow: { padding: 16, borderBottomWidth: 1, borderBottomColor: "#303b3355" },
+  exRow: { padding: 16, borderBottomWidth: 1, borderBottomColor: "#86868644" },
   exTitleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   exName: { color: colors.foreground, fontSize: 14, fontWeight: "600", flex: 1 },
   prBadge: {
-    backgroundColor: "#c8f2cb33",
+    backgroundColor: "#e6723633",
     borderRadius: 999,
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -494,4 +497,4 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   modalDangerText: { color: "#101411", fontSize: 15, fontWeight: "700" },
-});
+}));
