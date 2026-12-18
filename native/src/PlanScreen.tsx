@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
+  TextInput,
   Modal,
   Pressable,
   RefreshControl,
@@ -23,6 +25,8 @@ import {
   getSplitAccent,
 } from "./data";
 import { QuickImportSheet } from "./QuickImportSheet";
+
+import { missingDays, readList, validProgram, type Program, type Week } from "./programTools";
 
 const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -58,17 +62,32 @@ export function PlanScreen({
   // Same storage key as the web WeekPlan component
   const scheduleKey = `ironlog:forged:schedule:${userId}`;
 
+  const programsKey = "ironlog:weekly-programs:v1:" + userId;
+  const [programs, setPrograms] = useState<Program[] | null>(null);
+  const [title, setTitle] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [weekReady, setWeekReady] = useState(false);
+
   const load = useCallback(async () => {
     const d = await getCustomDays(userId);
     setDays(d);
     try {
       const raw = await AsyncStorage.getItem(scheduleKey);
       const parsed = raw ? JSON.parse(raw) : {};
-      setSchedule(parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {});
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error();
+      setSchedule(parsed);
+      setWeekReady(true);
     } catch {
-      setSchedule({});
+      setWeekReady(false);
+      setError("Could not read this week. Pull to retry.");
     }
-  }, [userId, scheduleKey]);
+    try {
+      setPrograms(readList<Program>(await AsyncStorage.getItem(programsKey), validProgram));
+    } catch {
+      setPrograms(null);
+      setError("Could not read programs. Pull to retry.");
+    }
+  }, [userId, scheduleKey, programsKey]);
 
   useEffect(() => {
     void load();
@@ -80,16 +99,51 @@ export function PlanScreen({
     setRefreshing(false);
   };
 
+  const applyWeek = async (next: Week) => {
+    if (busy || !weekReady) return;
+    setBusy(true);
+    try {
+      await AsyncStorage.setItem(scheduleKey, JSON.stringify(next));
+      setSchedule(next);
+      setError(null);
+    } catch {
+      Alert.alert("Could not save this week", "The previous schedule is still active.");
+    } finally { setBusy(false); }
+  };
+
+  const savePrograms = async (next: Program[]) => {
+    if (!programs || busy) return;
+    setBusy(true);
+    try {
+      await AsyncStorage.setItem(programsKey, JSON.stringify(next));
+      setPrograms(next);
+      setTitle("");
+    } catch {
+      Alert.alert("Could not save programs", "Please try again.");
+    } finally { setBusy(false); }
+  };
+
+  const saveWeek = () => {
+    if (!programs || !days) return;
+    const name = title.trim();
+    if (!name || !Object.keys(schedule).length || missingDays(schedule, days)) {
+      Alert.alert("Name your program and select at least one day", "Replace or clear unavailable routines first.");
+      return;
+    }
+    const match = programs.find(p => p.name.toLowerCase() === name.toLowerCase());
+    const item = { name, week: { ...schedule } };
+    if (!match) return void savePrograms([...programs, item]);
+    Alert.alert("Update " + match.name + "?", "Replace its weekly schedule with this one?", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Update", onPress: () => void savePrograms(programs.map(p => p === match ? item : p)) },
+    ]);
+  };
+
   const setDayRoutine = async (weekday: string, routineId: string) => {
     const next = { ...schedule };
     if (routineId) next[weekday] = routineId;
     else delete next[weekday];
-    setSchedule(next);
-    try {
-      await AsyncStorage.setItem(scheduleKey, JSON.stringify(next));
-    } catch {
-      setError("Could not save your schedule on this device.");
-    }
+    await applyWeek(next);
   };
 
   const confirmDelete = async () => {
@@ -111,7 +165,7 @@ export function PlanScreen({
       <ScrollView
         contentContainerStyle={styles.scroll}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
+          <RefreshControl refreshing={refreshing} onRefresh={busy ? undefined : onRefresh} tintColor={colors.primary} />
         }
       >
         <RiseIn>
@@ -202,7 +256,7 @@ export function PlanScreen({
                       <Text style={styles.weekDay}>{day}</Text>
                       <Pressable
                         style={styles.weekPicker}
-                        onPress={() => setPickerDay(day)}
+                        disabled={!weekReady || busy} onPress={() => setPickerDay(day)}
                         accessibilityLabel={`${day} routine`}
                       >
                         <Text
@@ -229,6 +283,40 @@ export function PlanScreen({
                   );
                 })}
               </View>
+              <Text style={[styles.sectionTitle, { marginTop: 24 }]}>Saved programs</Text>
+              <Text style={styles.weekSub}>Saved on this device. Programs share routines. Editing a routine changes it in every program.</Text>
+              <TextInput accessibilityLabel="Program name" value={title} onChangeText={setTitle}
+                editable={!busy} placeholder="Program name" placeholderTextColor={colors.mutedForeground}
+                style={{ color: colors.foreground, padding: 14, borderColor: colors.border, borderWidth: 1, borderRadius: 12 }} />
+              <Pressable disabled={!programs || busy || !weekReady} onPress={saveWeek} style={{ paddingVertical: 15 }}>
+                <Text style={{ color: colors.primary }}>{busy ? "Saving…" : "Save this week as a program"}</Text>
+              </Pressable>
+              {programs?.map(p => {
+                const missing = missingDays(p.week, days);
+                return (
+                  <View key={p.name} style={{ borderTopWidth: 1, borderColor: colors.border, paddingVertical: 12 }}>
+                    <Text style={styles.weekPickerText}>{p.name}</Text>
+                    <Text style={styles.weekSub}>{WEEK.filter(d => p.week[d]).map(d => d + " · " + routineName(p.week[d])).join("\n")}</Text>
+                    {missing && <Text style={styles.errorText}>Routine removed. Save a corrected week under this name.</Text>}
+                    <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                      <Pressable style={{ paddingVertical: 14 }} disabled={busy || missing || !weekReady}
+                        onPress={() => Alert.alert("Use " + p.name + "?", "This replaces your current week. Save it first if needed.", [
+                          { text: "Cancel", style: "cancel" },
+                          { text: "Use program", onPress: () => void applyWeek({ ...p.week }) },
+                        ])}>
+                        <Text style={{ color: missing ? colors.mutedForeground : colors.primary }}>Use program</Text>
+                      </Pressable>
+                      <Pressable style={{ paddingVertical: 14 }} disabled={busy}
+                        onPress={() => Alert.alert("Delete " + p.name + "?", "Your active week, routines and history stay unchanged.", [
+                          { text: "Cancel", style: "cancel" },
+                          { text: "Delete", style: "destructive", onPress: () => void savePrograms(programs.filter(x => x !== p)) },
+                        ])}>
+                        <Text style={{ color: colors.mutedForeground }}>Delete</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                );
+              })}
             </RiseIn>
           </>
         )}
