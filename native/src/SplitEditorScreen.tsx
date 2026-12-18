@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import {
   KeyboardAvoidingView,
+  Alert,
   Modal,
   Platform,
   Pressable,
@@ -12,7 +13,9 @@ import {
 } from "react-native";
 import type { Session } from "@supabase/supabase-js";
 import { colors, PrimaryButton, Wordmark } from "./ui";
-import { ChevronDown, ChevronUp, Trash2 } from "lucide-react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { equipment, normalize, searchLibrary, readList, type Entry } from "./programTools";
+import { Dumbbell, Activity, PersonStanding, ChevronDown, ChevronUp, Trash2 } from "lucide-react-native";
 import { ACCENT_COLORS, CustomDay, createCustomDay, updateCustomDay } from "./data";
 import { EXERCISE_DB, MUSCLE_GROUPS } from "./exercises";
 
@@ -46,15 +49,26 @@ export function SplitEditorScreen({
   const [customMuscle, setCustomMuscle] = useState<string>("Chest");
   const [customList, setCustomList] = useState<{ name: string; muscles: string[] }[]>([]);
 
-  const combined = useMemo(() => [...customList, ...EXERCISE_DB], [customList]);
-  const filtered = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return combined.filter((e) => {
-      if (filter !== "All" && !e.muscles.includes(filter)) return false;
-      if (needle && !e.name.toLowerCase().includes(needle)) return false;
-      return true;
+  const libraryKey = "ironlog:custom-exercises:v1:" + userId;
+  const [gear, setGear] = useState("Any equipment");
+  const [ready, setReady] = useState(false);
+  const [writing, setWriting] = useState(false);
+  useEffect(() => {
+    let live = true;
+    setReady(false);
+    setCustomList([]);
+    AsyncStorage.getItem(libraryKey).then(raw => {
+      const items = readList<Entry>(raw, e => Array.isArray(e.muscles) && e.muscles.every(m => typeof m === "string"));
+      if (live) { setCustomList(items); setReady(true); }
+    }).catch(() => {
+      if (live) setError("Could not read custom exercises. Reopen the editor to retry.");
     });
-  }, [q, filter, combined]);
+    return () => { live = false; };
+  }, [libraryKey]);
+
+  const combined = useMemo(() => [...EXERCISE_DB, ...customList.filter(c =>
+    !EXERCISE_DB.some(e => normalize(e.name) === normalize(c.name)))], [customList]);
+  const filtered = useMemo(() => searchLibrary(combined, q, filter, gear), [combined, q, filter, gear]);
 
   const toggleMG = (g: string) =>
     setMuscleGroups((cur) => (cur.includes(g) ? cur.filter((x) => x !== g) : [...cur, g]));
@@ -71,16 +85,28 @@ export function SplitEditorScreen({
       return next;
     });
 
-  const saveCustom = () => {
+  const saveCustom = async () => {
     const n = customName.trim();
-    if (!n) return;
-    if (!combined.some((e) => e.name.toLowerCase() === n.toLowerCase())) {
-      setCustomList((cur) => [{ name: n, muscles: [customMuscle] }, ...cur]);
+    if (!normalize(n) || writing || !ready) return;
+    const found = combined.find(e => normalize(e.name) === normalize(n));
+    if (!found) {
+      const next = [{ name: n, muscles: [customMuscle] }, ...customList];
+      setWriting(true);
+      try {
+        await AsyncStorage.setItem(libraryKey, JSON.stringify(next));
+        setCustomList(next);
+      } catch {
+        Alert.alert("Could not save exercise", "Please retry. Your selection is unchanged.");
+        return;
+      } finally { setWriting(false); }
     }
-    if (!exercises.includes(n)) setExercises((cur) => [...cur, n]);
+    const chosen = found?.name ?? n;
+    setExercises(cur => cur.includes(chosen) ? cur : [...cur, chosen]);
     setCustomName("");
-    setCustomMuscle("Chest");
     setCustomOpen(false);
+    setFilter("All");
+    setGear("Any equipment");
+    setQ(chosen);
   };
 
   const submit = async () => {
@@ -218,7 +244,7 @@ export function SplitEditorScreen({
               placeholder="Search exercises…"
               placeholderTextColor={colors.mutedForeground}
             />
-            <Pressable onPress={() => setCustomOpen(true)} style={styles.customButton}>
+            <Pressable disabled={!ready} onPress={() => { setCustomName(q); setCustomOpen(true); }} style={styles.customButton}>
               <Text style={styles.customButtonText}>+ Custom</Text>
             </Pressable>
           </View>
@@ -238,18 +264,36 @@ export function SplitEditorScreen({
             })}
           </ScrollView>
 
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterRow}>
+            {["Any equipment", "Barbell", "Dumbbell", "Cable", "Machine", "Bodyweight", "Other"].map(g => (
+              <Pressable key={g} accessibilityRole="button" accessibilityState={{ selected: gear === g }}
+                onPress={() => setGear(g)} style={[styles.mgChip, gear === g && styles.mgChipOn]}>
+                <Text style={[styles.mgChipText, gear === g && styles.mgChipTextOn]}>{g}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+          <Text style={{ color: colors.mutedForeground, marginTop: 10 }}>
+            {filtered.length} results · {exercises.length} selected
+          </Text>
           <View style={styles.library}>
             {filtered.length === 0 ? (
               <Text style={styles.libraryEmpty}>No exercises match.</Text>
             ) : (
               <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled">
-                {filtered.slice(0, 40).map((e) => {
+                {filtered.map((e) => {
                   const on = exercises.includes(e.name);
+                  const category = equipment(e.name);
+                  const Icon = category === "Bodyweight" ? PersonStanding :
+                    category === "Other" || category === "Machine" ? Activity : Dumbbell;
                   return (
-                    <Pressable key={e.name} onPress={() => toggleEx(e.name)} style={styles.libRow}>
-                      <Text style={[styles.libName, on && { color: colors.primary }]} numberOfLines={1}>
+                    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} key={e.name} onPress={() => toggleEx(e.name)} style={styles.libRow}>
+                      <Icon size={18} color={on ? colors.primary : colors.mutedForeground} />
+                      <View style={{ flex: 1, marginLeft: 10 }}>
+                      <Text style={{ color: on ? colors.primary : colors.foreground }}>
                         {e.name}
                       </Text>
+                      <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>{e.muscles.join(", ")} · {category}</Text>
+                      </View>
                       <Text style={[styles.libCheck, on && { color: colors.primary }]}>
                         {on ? "✓" : "+"}
                       </Text>
@@ -271,10 +315,11 @@ export function SplitEditorScreen({
         </Pressable>
       </ScrollView>
 
-      <Modal visible={customOpen} transparent animationType="fade">
+      <Modal onRequestClose={() => !writing && setCustomOpen(false)} visible={customOpen} transparent animationType="fade">
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Custom exercise</Text>
+            <Text style={{ color: colors.mutedForeground }}>Saved in your library on this device.</Text>
             <TextInput
               style={[styles.input, { marginTop: 14 }]}
               value={customName}
@@ -298,7 +343,7 @@ export function SplitEditorScreen({
               })}
             </View>
             <View style={styles.modalButtons}>
-              <Pressable onPress={() => setCustomOpen(false)} style={styles.modalGhost}>
+              <Pressable disabled={writing} onPress={() => setCustomOpen(false)} style={styles.modalGhost}>
                 <Text style={styles.modalGhostText}>Cancel</Text>
               </Pressable>
               <Pressable onPress={saveCustom} style={styles.modalPrimary}>
