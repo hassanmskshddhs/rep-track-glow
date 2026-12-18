@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import { EXERCISE_DB as db } from '../src/exercises.ts';
+import { searchLibrary, normalize, readList, missingDays, validProgram } from '../src/programTools.ts';
+const all = 'Any equipment';
+assert.equal(searchLibrary(db,'','All',all).length,db.length);
+assert.ok(db.length>40);
+assert.equal(searchLibrary(db,'incline DB','Chest','Dumbbell')[0].name,'Dumbbell Press (Incline)');
+assert.ok(searchLibrary(db,'pull ups','Back','Bodyweight').length);
+assert.equal(searchLibrary(db,'squat','Chest','Machine').length,0);
+assert.equal(normalize('  DB   PRESS '),normalize('Dumbbell Press'));
+assert.equal(searchLibrary([{name:'ضغط مخصص', muscles:['Chest']}],'ضغط','All',all).length,1);
+const programs=[{name:'Arnold',week:{Mon:'a',Fri:'b'}}];
+assert.deepEqual(readList(JSON.stringify(programs), validProgram),programs);
+assert.throws(()=>readList('[{"name":"broken"}]', validProgram));
+assert.throws(()=>readList('bad data',validProgram));
+assert.equal(missingDays(programs[0].week,[{id:'a'}]),true);
+assert.equal(missingDays(programs[0].week,[{id:'a'},{id:'b'}]),false);
+console.log('11 assertions passed against',db.length,'exercises');
