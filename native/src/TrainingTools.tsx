@@ -93,9 +93,6 @@ export function Library({
   const results = searchLibrary(entries, q, muscle, gear).filter((e) => !only || stars?.includes(e.name));
   return (
     <View style={{ flex: 1, padding: 16, gap: 10 }}>
-      <Text style={{ color: colors.foreground, fontSize: 28, fontWeight: "800", fontStyle: "italic" }}>
-        Library
-      </Text>
       <TextInput
         placeholder="Search name, muscle or equipment"
         placeholderTextColor={colors.mutedForeground}

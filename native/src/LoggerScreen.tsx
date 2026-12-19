@@ -1,3 +1,4 @@
+import {Focus} from "./Focus";
 import {useLibrary} from "./TrainingTools";
 import {searchLibrary} from "./programTools";
 import { themed } from "./theme";
@@ -285,6 +286,8 @@ export function LoggerScreen({
   const userId = session.user.id;
   const entries=useLibrary(userId);
   const [targets,setTargets]=useState<Targets>(()=>Object.create(null));
+  const [overview,showOverview]=useState(false);
+  const [lastLogged,rememberLog]=useState<{name:string;index:number}|null>(null);
   const [details,showDetails]=useState(false);
   const [pendingSync,setPendingSync]=useState(false);
   const [query,search]=useState("");
@@ -499,7 +502,7 @@ export function LoggerScreen({
     return () => clearInterval(t);
   }, [started]);
 
-  const beginWorkout = () => {
+  const beginWorkout = React.useCallback(() => {
     if (startRef.current != null) return;
     const now = Date.now();
     startRef.current = now;
@@ -507,7 +510,12 @@ export function LoggerScreen({
     setElapsed(0);
     haptic(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium));
     void showWorkoutActive(day.name, now);
-  };
+  },[day.name]);
+  useEffect(()=>{
+    if(!hydrated || started)return;
+    const timer=setTimeout(beginWorkout,0);
+    return ()=>clearTimeout(timer);
+  },[hydrated,started,beginWorkout]);
 
   const update = (ex: string, idx: number, field: keyof SetRow, value: string | SetKind) => {
     const cleaned =
@@ -528,6 +536,7 @@ export function LoggerScreen({
       };
     });
     if (marking) {
+      rememberLog({name:ex,index:idx});
       // Logging the first set is a start too - it just starts the clock now
       // instead of when the split was opened.
       if (startRef.current == null) beginWorkout();
@@ -667,6 +676,7 @@ export function LoggerScreen({
   const rows = filledRows();
 
   const doReset = async () => {
+    setRestDeadline(null);rememberLog(null);
     setState(emptyState());
     startRef.current = null;
     setStarted(false);
@@ -773,12 +783,32 @@ export function LoggerScreen({
       behavior={Platform.OS === "ios" ? "padding" : undefined}
       style={styles.screen}
     >
+      {!overview && exercises.length>0 ? <Focus day={day.name} names={exercises} sets={state} elapsed={elapsed}
+        targets={targets} insights={insights} started={started} start={beginWorkout} change={update} add={addSet}
+        hide={()=>onHide?onHide(startRef.current??0):onBack()} advanced={()=>showOverview(true)}
+        review={()=>{if(rows.length)setReviewOpen(true);else setNotice({title:"No sets yet",msg:"Log a set before finishing."});}}
+        log={(ex,i)=>{
+          const row=state[ex]?.[i];
+          if(!row)return;
+          if(!row.done&&(!validNumbers(row)||Number(row.reps)<1)){
+            setNotice({title:"Check this set",msg:"Enter at least one rep. Leave weight blank for bodyweight."});
+            return;
+          }
+          toggleSetDone(ex,i);
+        }}
+        running={!!restDeadline} byEx={restByEx} rest={restTarget} remaining={restRemaining} total={restTotal}
+        remember={rememberRest} restFor={restFor}
+        undoIndex={lastLogged&&lastLogged.name===restFor&&state[lastLogged.name]?.[lastLogged.index]?.done?lastLogged.index:-1}
+        undo={()=>{if(lastLogged)toggleSetDone(lastLogged.name,lastLogged.index);setRestDeadline(null);rememberLog(null);}}
+        extend={()=>{setRestRemaining(v=>v+15);setRestTotal(v=>v+15);setRestDeadline(v=>v?v+15000:null);}}
+        skip={()=>setRestDeadline(null)}
+      /> : <>
       <View style={styles.topBar}>
         <Pressable
-          onPress={() => (onHide ? onHide(startRef.current ?? 0) : onBack())}
+          onPress={() => exercises.length ? showOverview(false) : onBack()}
           hitSlop={12}
         >
-          <Text style={styles.backText}>← All workouts</Text>
+          <Text style={styles.backText}>← Back</Text>
         </Pressable>
         {started ? (
           <Text style={styles.timer}>{formatClock(elapsed)}</Text>
@@ -1156,6 +1186,7 @@ export function LoggerScreen({
         </View>
       </View>
 
+      </>}
       <Modal visible={reviewOpen} animationType="slide" transparent>
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
@@ -1446,7 +1477,7 @@ const styles = themed(() => StyleSheet.create({
   },
   startPill: {
     backgroundColor: colors.primary,
-    borderRadius: 999,
+    borderRadius: 10,
     paddingHorizontal: 16,
     paddingVertical: 8,
   },
@@ -1459,10 +1490,10 @@ const styles = themed(() => StyleSheet.create({
     paddingHorizontal: 20,
     marginTop: 14,
   },
-  title: {
+  title: {fontFamily:"Sprint",
     color: colors.foreground,
-    fontSize: 30,
-    fontWeight: "800",
+    fontSize: 36,
+    
     letterSpacing: -0.5,
     paddingHorizontal: 20,
     marginTop: 4,
@@ -1475,7 +1506,7 @@ const styles = themed(() => StyleSheet.create({
     borderRadius: 20,
     padding: 16,
   },
-  exName: { color: colors.foreground, fontSize: 16, fontWeight: "700", flex: 1 },
+  exName: {fontFamily:"Sprint", color: colors.foreground, fontSize: 20,  flex: 1 },
   setHeader: { flexDirection: "row", alignItems: "center", marginTop: 12, gap: 8 },
   setHeaderText: { color: colors.mutedForeground, fontSize: 10, letterSpacing: 1.2 },
   setRow: {
@@ -1578,7 +1609,7 @@ const styles = themed(() => StyleSheet.create({
   restPreset: {
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 999,
+    borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
@@ -1613,7 +1644,7 @@ const styles = themed(() => StyleSheet.create({
     padding: 20,
     paddingBottom: 32,
   },
-  modalTitle: { color: colors.foreground, fontSize: 20, fontWeight: "800" },
+  modalTitle: {fontFamily:"Sprint", color: colors.foreground, fontSize: 20,  },
   modalSub: { color: colors.primary, fontSize: 13, marginTop: 4, fontWeight: "600" },
   reviewEx: { color: colors.foreground, fontSize: 14, fontWeight: "700" },
   reviewSets: { color: colors.mutedForeground, fontSize: 12, marginTop: 4 },
@@ -1623,7 +1654,7 @@ const styles = themed(() => StyleSheet.create({
   exMenuDots: { color: colors.mutedForeground, fontSize: 18, fontWeight: "700", paddingHorizontal: 4 },
   prBadge: {
     backgroundColor: "#e6723633",
-    borderRadius: 999,
+    borderRadius: 10,
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
@@ -1654,7 +1685,7 @@ const styles = themed(() => StyleSheet.create({
   intensityChip: {
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 999,
+    borderRadius: 10,
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
@@ -1671,7 +1702,7 @@ const styles = themed(() => StyleSheet.create({
     marginTop: 8,
     borderWidth: 1,
     borderColor: colors.brand,
-    borderRadius: 999,
+    borderRadius: 10,
     paddingHorizontal: 11,
     paddingVertical: 6,
   },
@@ -1726,10 +1757,10 @@ const styles = themed(() => StyleSheet.create({
     paddingHorizontal: 8,
     maxHeight: "75%",
   },
-  sheetTitle: {
+  sheetTitle: {fontFamily:"Sprint",
     color: colors.mutedForeground,
-    fontSize: 13,
-    fontWeight: "700",
+    fontSize: 20,
+    
     paddingHorizontal: 16,
     paddingVertical: 8,
   },
@@ -1748,7 +1779,7 @@ const styles = themed(() => StyleSheet.create({
     borderRadius: 20,
     padding: 20,
   },
-  centerTitle: { color: colors.foreground, fontSize: 18, fontWeight: "800" },
+  centerTitle: {fontFamily:"Sprint", color: colors.foreground, fontSize: 20,  },
   centerBody: { color: colors.mutedForeground, fontSize: 14, marginTop: 8, lineHeight: 20 },
   menuDots: { color: colors.mutedForeground, fontSize: 20, fontWeight: "700", paddingHorizontal: 4 },
   centerSub: { color: colors.mutedForeground, fontSize: 13, marginTop: 6, lineHeight: 19 },
@@ -1768,14 +1799,14 @@ const styles = themed(() => StyleSheet.create({
   centerGhostText: { color: colors.mutedForeground, fontSize: 15, fontWeight: "600" },
   centerPrimary: {
     backgroundColor: colors.primary,
-    borderRadius: 999,
+    borderRadius: 10,
     paddingHorizontal: 20,
     paddingVertical: 10,
   },
   centerPrimaryText: { color: colors.primaryForeground, fontSize: 15, fontWeight: "700" },
   centerDanger: {
     backgroundColor: colors.destructive,
-    borderRadius: 999,
+    borderRadius: 10,
     paddingHorizontal: 20,
     paddingVertical: 10,
   },

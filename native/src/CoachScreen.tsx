@@ -732,7 +732,7 @@ const styles = themed(() => StyleSheet.create({
     borderRadius: 20,
     padding: 20,
   },
-  centerTitle: { color: colors.foreground, fontSize: 18, fontWeight: "800" },
+  centerTitle: {fontFamily:"Sprint", color: colors.foreground, fontSize: 20,  },
   centerSub: { color: colors.mutedForeground, fontSize: 14, marginTop: 8, lineHeight: 20 },
   centerButtons: { flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: 10, marginTop: 18 },
   mutedButton: { color: colors.mutedForeground, fontSize: 15, fontWeight: "600" },

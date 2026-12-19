@@ -17,7 +17,7 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Session } from "@supabase/supabase-js";
-import { AnimatedPressable, colors, RiseIn, Wordmark } from "./ui";
+import { AnimatedPressable, colors, RiseIn } from "./ui";
 import { useBackHandler } from "./back";
 import { ChevronDown, Sparkles } from "lucide-react-native";
 import {
@@ -174,14 +174,7 @@ export function PlanScreen({
           <RefreshControl refreshing={refreshing} onRefresh={busy ? undefined : onRefresh} tintColor={colors.primary} />
         }
       >
-        <RiseIn>
-          <Wordmark size={20} />
-        </RiseIn>
-        <RiseIn delay={100}>
-          <Text style={styles.eyebrow}>YOUR TRAINING, ORGANISED</Text>
-          <Text style={styles.title}>Programs</Text>
-          <Text style={styles.subtitle}>Your routines. Ready when you are.</Text>
-        </RiseIn>
+
 
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
@@ -475,10 +468,10 @@ const styles = themed(() => StyleSheet.create({
     letterSpacing: 1.5,
     marginTop: 20,
   },
-  title: {
+  title: {fontFamily:"Sprint",
     color: colors.foreground,
-    fontSize: 30,
-    fontWeight: "800",
+    fontSize: 36,
+    
     letterSpacing: -0.5,
     marginTop: 6,
   },
@@ -491,10 +484,10 @@ const styles = themed(() => StyleSheet.create({
     marginTop: 28,
     marginBottom: 12,
   },
-  sectionTitle: {
+  sectionTitle: {fontFamily:"Sprint",
     color: colors.foreground,
     fontSize: 20,
-    fontWeight: "700",
+    
     marginTop: 28,
     marginBottom: 12,
   },
@@ -519,8 +512,8 @@ const styles = themed(() => StyleSheet.create({
     paddingVertical: 16,
     paddingLeft: 20,
   },
-  accentBar: { width: 4, height: 40, borderRadius: 999 },
-  routineName: { color: colors.foreground, fontSize: 16, fontWeight: "600" },
+  accentBar: { width: 4, height: 40, borderRadius: 10 },
+  routineName: {fontFamily:"Sprint", color: colors.foreground, fontSize: 20,  },
   routineSub: { color: colors.mutedForeground, fontSize: 13, marginTop: 2 },
   menuButton: { paddingHorizontal: 16, paddingVertical: 16 },
   menuDots: { color: colors.mutedForeground, fontSize: 20, fontWeight: "700" },
@@ -566,10 +559,10 @@ const styles = themed(() => StyleSheet.create({
     paddingHorizontal: 8,
     maxHeight: "70%",
   },
-  sheetTitle: {
+  sheetTitle: {fontFamily:"Sprint",
     color: colors.mutedForeground,
-    fontSize: 13,
-    fontWeight: "700",
+    fontSize: 20,
+    
     paddingHorizontal: 16,
     paddingVertical: 8,
   },
@@ -588,14 +581,14 @@ const styles = themed(() => StyleSheet.create({
     borderRadius: 20,
     padding: 20,
   },
-  modalTitle: { color: colors.foreground, fontSize: 18, fontWeight: "800" },
+  modalTitle: {fontFamily:"Sprint", color: colors.foreground, fontSize: 20,  },
   modalSub: { color: colors.mutedForeground, fontSize: 13, marginTop: 6, lineHeight: 19 },
   modalButtons: { flexDirection: "row", justifyContent: "flex-end", gap: 10, marginTop: 20 },
   modalGhost: { paddingHorizontal: 16, paddingVertical: 10 },
   modalGhostText: { color: colors.mutedForeground, fontSize: 15, fontWeight: "600" },
   modalDanger: {
     backgroundColor: colors.destructive,
-    borderRadius: 999,
+    borderRadius: 10,
     paddingHorizontal: 20,
     paddingVertical: 10,
   },
@@ -607,7 +600,7 @@ const styles = themed(() => StyleSheet.create({
     gap: 5,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 999,
+    borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 7,
   },
@@ -616,7 +609,7 @@ const styles = themed(() => StyleSheet.create({
     backgroundColor: colors.background,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: 999,
+    borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 7,
     marginTop: 28,

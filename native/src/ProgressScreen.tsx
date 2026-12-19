@@ -13,7 +13,7 @@ import {
 } from "react-native";
 import type { Session } from "@supabase/supabase-js";
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
-import { colors, RiseIn, Wordmark } from "./ui";
+import { colors, RiseIn } from "./ui";
 import { useBackHandler } from "./back";
 import { ChevronDown, TrendingUp, Trophy } from "lucide-react-native";
 import {
@@ -303,13 +303,7 @@ export function ProgressScreen({ session }: { session: Session }) {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
       >
-        <RiseIn>
-          <Wordmark size={20} />
-        </RiseIn>
-        <RiseIn delay={100}>
-          <Text style={styles.title}>Progress</Text>
-          <Text style={styles.subtitle}>Your training at a glance.</Text>
-        </RiseIn>
+
 
         {loading ? (
           <ActivityIndicator color={colors.primary} style={{ marginTop: 40 }} />
@@ -516,10 +510,10 @@ export function ProgressScreen({ session }: { session: Session }) {
 const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   scroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 32 },
-  title: {
+  title: {fontFamily:"Sprint",
     color: colors.foreground,
-    fontSize: 30,
-    fontWeight: "800",
+    fontSize: 36,
+    
     letterSpacing: -0.5,
     marginTop: 20,
   },
@@ -532,10 +526,10 @@ const styles = themed(() => StyleSheet.create({
     marginTop: 24,
     marginBottom: 12,
   },
-  sectionTitle: {
+  sectionTitle: {fontFamily:"Sprint",
     color: colors.foreground,
     fontSize: 20,
-    fontWeight: "700",
+    
     marginTop: 24,
     marginBottom: 12,
   },
@@ -600,13 +594,13 @@ const styles = themed(() => StyleSheet.create({
     padding: 16,
     marginTop: 12,
   },
-  chartTitle: { color: colors.foreground, fontSize: 16, fontWeight: "700" },
+  chartTitle: {fontFamily:"Sprint", color: colors.foreground, fontSize: 20,  },
   chartSub: { color: colors.mutedForeground, fontSize: 11, marginTop: 8 },
   metricToggle: { flexDirection: "row", gap: 8, marginBottom: 12 },
   metricChip: {
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 999,
+    borderRadius: 10,
     backgroundColor: colors.input,
   },
   metricChipActive: { backgroundColor: colors.primary },
@@ -708,10 +702,10 @@ const styles = themed(() => StyleSheet.create({
     marginTop: 18,
   },
   statCell: { flex: 1, alignItems: "center", gap: 2 },
-  statValue: {
+  statValue: {fontFamily:"Sprint",
     color: colors.foreground,
     fontSize: 22,
-    fontWeight: "800",
+    
     fontVariant: ["tabular-nums"],
   },
   statLabel: { color: colors.mutedForeground, fontSize: 11, fontWeight: "600" },

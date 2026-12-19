@@ -506,10 +506,10 @@ export function SettingsScreen({
 const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   scroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40 },
-  title: {
+  title: {fontFamily:"Sprint",
     color: colors.foreground,
-    fontSize: 30,
-    fontWeight: "800",
+    fontSize: 36,
+    
     letterSpacing: -0.5,
     marginTop: 20,
   },
@@ -589,7 +589,7 @@ const styles = themed(() => StyleSheet.create({
   editButton: {
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 999,
+    borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 7,
   },
@@ -599,7 +599,7 @@ const styles = themed(() => StyleSheet.create({
     backgroundColor: colors.background,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 999,
+    borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
@@ -636,7 +636,7 @@ const styles = themed(() => StyleSheet.create({
   row: { flexDirection: "row", gap: 12 },
   saveButton: {
     backgroundColor: colors.primary,
-    borderRadius: 999,
+    borderRadius: 10,
     paddingVertical: 14,
     alignItems: "center",
     marginTop: 18,
@@ -657,7 +657,7 @@ const styles = themed(() => StyleSheet.create({
     gap: 8,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: 999,
+    borderRadius: 10,
     paddingVertical: 14,
     marginTop: 28,
   },
@@ -684,7 +684,7 @@ const styles = themed(() => StyleSheet.create({
     borderColor: colors.border,
     padding: 20,
   },
-  centerTitle: { color: colors.foreground, fontSize: 18, fontWeight: "800", textAlign: "center" },
+  centerTitle: {fontFamily:"Sprint", color: colors.foreground, fontSize: 20,  textAlign: "center" },
   centerBody: { color: colors.mutedForeground, fontSize: 14, textAlign: "center", marginTop: 10, lineHeight: 21 },
   centerButtons: { flexDirection: "row", gap: 10, marginTop: 18 },
   centerPrimary: {

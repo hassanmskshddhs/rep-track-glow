@@ -13,7 +13,7 @@ import {
   View,
 } from "react-native";
 import type { Session } from "@supabase/supabase-js";
-import { colors, RiseIn, Wordmark } from "./ui";
+import { colors, RiseIn } from "./ui";
 import { Dumbbell, Pencil, Trash2, Trophy } from "lucide-react-native";
 import { useBackHandler } from "./back";
 import {
@@ -202,13 +202,7 @@ export function HistoryScreen({ session }: { session: Session }) {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
       >
-        <RiseIn>
-          <Wordmark size={20} />
-        </RiseIn>
-        <RiseIn delay={100}>
-          <Text style={styles.title}>History</Text>
-          <Text style={styles.subtitle}>Every session. Every set. Track the overload.</Text>
-        </RiseIn>
+
 
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
@@ -380,16 +374,16 @@ const styles = themed(() => StyleSheet.create({
   undoButton: {
     borderWidth: 1,
     borderColor: colors.brand,
-    borderRadius: 999,
+    borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 6,
   },
   undoAction: { color: colors.brand, fontSize: 13, fontWeight: "800" },
   scroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 32 },
-  title: {
+  title: {fontFamily:"Sprint",
     color: colors.foreground,
-    fontSize: 30,
-    fontWeight: "800",
+    fontSize: 36,
+    
     letterSpacing: -0.5,
     marginTop: 20,
   },
@@ -442,10 +436,10 @@ const styles = themed(() => StyleSheet.create({
   trash: { fontSize: 15, color: colors.mutedForeground },
   exRow: { padding: 16, borderBottomWidth: 1, borderBottomColor: "#86868644" },
   exTitleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  exName: { color: colors.foreground, fontSize: 14, fontWeight: "600", flex: 1 },
+  exName: {fontFamily:"Sprint", color: colors.foreground, fontSize: 20,  flex: 1 },
   prBadge: {
     backgroundColor: "#e6723633",
-    borderRadius: 999,
+    borderRadius: 10,
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
@@ -467,7 +461,7 @@ const styles = themed(() => StyleSheet.create({
     borderRadius: 20,
     padding: 20,
   },
-  modalTitle: { color: colors.foreground, fontSize: 18, fontWeight: "800" },
+  modalTitle: {fontFamily:"Sprint", color: colors.foreground, fontSize: 20,  },
   modalSub: { color: colors.mutedForeground, fontSize: 13, marginTop: 6, lineHeight: 19 },
   modalInput: {
     backgroundColor: colors.background,
@@ -485,14 +479,14 @@ const styles = themed(() => StyleSheet.create({
   modalGhostText: { color: colors.mutedForeground, fontSize: 15, fontWeight: "600" },
   modalPrimary: {
     backgroundColor: colors.primary,
-    borderRadius: 999,
+    borderRadius: 10,
     paddingHorizontal: 20,
     paddingVertical: 10,
   },
   modalPrimaryText: { color: colors.primaryForeground, fontSize: 15, fontWeight: "700" },
   modalDanger: {
     backgroundColor: colors.destructive,
-    borderRadius: 999,
+    borderRadius: 10,
     paddingHorizontal: 20,
     paddingVertical: 10,
   },

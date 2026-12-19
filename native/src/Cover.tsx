@@ -1,10 +1,16 @@
+import {LinearGradient} from "expo-linear-gradient";
+import {ImagePlus,X} from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import { Alert, Image, Platform, Pressable, Text, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { colors } from "./ui";
-export function Cover({ uid, id }: { uid: string; id: string }) {
+const covers={
+  push:require("../assets/push.jpg"),pull:require("../assets/pull.jpg"),legs:require("../assets/legs.jpg"),
+  arms:require("../assets/arms.jpg"),gym:require("../assets/gym.jpg")
+};
+export function Cover({ uid, id,name,count,subtitle }: { uid: string; id: string; name:string;count:number;subtitle:string }) {
   const key = "ironlog:cover:" + uid + ":" + id;
   const [uri, set] = useState<string | null>(null);
   useEffect(() => {
@@ -45,19 +51,17 @@ export function Cover({ uid, id }: { uid: string; id: string }) {
       Alert.alert("Could not update cover");
     }
   };
-  return (
-    <View>
-      {uri && <Image source={{ uri }} style={{ height: 128, borderRadius: 12 }} resizeMode="cover" />}
-      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-        <Pressable onPress={() => void update(false)} style={{ paddingVertical: 14 }}>
-          <Text style={{ color: colors.brand }}>{uri ? "Change cover" : "+ Add cover"}</Text>
-        </Pressable>
-        {uri && (
-          <Pressable onPress={() => void update(true)} style={{ paddingVertical: 14 }}>
-            <Text style={{ color: colors.mutedForeground }}>Remove</Text>
-          </Pressable>
-        )}
-      </View>
+  const image=/leg|squat|lower|quad/i.test(name)?covers.legs:/pull|back/i.test(name)?covers.pull:/arm|bicep|curl/i.test(name)?covers.arms:/push|chest|bench/i.test(name)?covers.push:covers.gym;
+  return <View style={{borderRadius:10,overflow:"hidden",backgroundColor:"#111",borderWidth:1,borderColor:colors.border}}>
+    <Image source={uri?{uri}:image} style={{position:"absolute",height:"100%",width:"100%"}} resizeMode="cover"/>
+    <LinearGradient colors={["rgba(5,6,7,0.96)","rgba(5,6,7,0.69)","rgba(5,6,7,0.12)"]} locations={[0,.39,1]} start={{x:0,y:0}} end={{x:1,y:.2}} style={{padding:18,minHeight:152,justifyContent:"center"}}>
+      <Text style={{fontFamily:"Strong",letterSpacing:1.6,fontSize:12,color:"#fff"}}>{subtitle}</Text>
+      <Text style={{fontFamily:"Sprint",color:"#FFF4E0",fontSize:40,marginVertical:6,width:"80%"}} numberOfLines={2} adjustsFontSizeToFit>{/^(push|pull|legs|upper|lower)$/i.test(name)?name+" day":name}</Text>
+      <Text style={{fontFamily:"Body",color:"#fff",fontSize:16}}>{count} {count===1?"exercise":"exercises"}</Text>
+    </LinearGradient>
+    <View style={{position:"absolute",top:4,right:4,flexDirection:"row"}}>
+      {uri&&<Pressable accessibilityLabel="Remove cover" onPress={()=>void update(true)} style={{padding:12,backgroundColor:"#0008",borderRadius:22}}><X color="white" size={18}/></Pressable>}
+      <Pressable onPress={()=>void update(false)} accessibilityLabel="Choose cover photo" style={{padding:12,backgroundColor:"#0008",borderRadius:22}}><ImagePlus size={18} color="white"/></Pressable>
     </View>
-  );
+  </View>;
 }

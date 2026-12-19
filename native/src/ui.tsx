@@ -122,21 +122,20 @@ export function PrimaryButton({
 const ui = themed(() => StyleSheet.create({
   pressed: { opacity: 0.88, transform: [{ scale: 0.97 }] },
   wordmark: { flexDirection: "row", alignItems: "center", gap: 8 },
-  brandBars: { color: colors.brand, fontWeight: "800" },
-  wordmarkText: { fontStyle:"italic",
+  brandBars: { color: colors.brand, fontFamily:"Sprint" },
+  wordmarkText: { fontFamily:"Sprint",
     color: colors.foreground,
-    fontWeight: "800",
-    letterSpacing: -0.5,
+    letterSpacing: -0.3,
   },
   primaryButton: {
     backgroundColor: colors.primary,
-    borderRadius: 12,
-    paddingVertical: 16,
+    borderRadius: 9,
+    paddingVertical: 13,
     alignItems: "center",
   },
   primaryButtonText: {
     color: colors.primaryForeground,
-    fontSize: 16,
-    fontWeight: "700",
+    fontSize: 21,
+    fontFamily:"Sprint",
   },
 }));

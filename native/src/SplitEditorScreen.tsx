@@ -397,10 +397,10 @@ export function SplitEditorScreen({
 const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   scroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40 },
-  title: {
+  title: {fontFamily:"Sprint",
     color: colors.foreground,
-    fontSize: 30,
-    fontWeight: "800",
+    fontSize: 36,
+    
     letterSpacing: -0.5,
     marginTop: 20,
   },
@@ -443,7 +443,7 @@ const styles = themed(() => StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
   },
-  accentDot: { width: 10, height: 10, borderRadius: 999 },
+  accentDot: { width: 10, height: 10, borderRadius: 10 },
   accentChipText: {
     color: colors.mutedForeground,
     fontSize: 11,
@@ -454,7 +454,7 @@ const styles = themed(() => StyleSheet.create({
   mgChip: {
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 999,
+    borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
@@ -483,7 +483,7 @@ const styles = themed(() => StyleSheet.create({
     justifyContent: "center",
   },
   exNumText: { color: colors.mutedForeground, fontSize: 12, fontWeight: "700" },
-  exName: { flex: 1, color: colors.foreground, fontSize: 14, fontWeight: "600" },
+  exName: {fontFamily:"Sprint", flex: 1, color: colors.foreground, fontSize: 20,  },
   exRemove: { fontSize: 14, color: colors.mutedForeground },
   searchRow: { flexDirection: "row", gap: 8, marginTop: 8 },
   customButton: {
@@ -537,13 +537,13 @@ const styles = themed(() => StyleSheet.create({
     padding: 20,
     maxHeight: "80%",
   },
-  modalTitle: { color: colors.foreground, fontSize: 18, fontWeight: "800" },
+  modalTitle: {fontFamily:"Sprint", color: colors.foreground, fontSize: 20,  },
   modalButtons: { flexDirection: "row", justifyContent: "flex-end", gap: 10, marginTop: 20 },
   modalGhost: { paddingHorizontal: 16, paddingVertical: 10 },
   modalGhostText: { color: colors.mutedForeground, fontSize: 15, fontWeight: "600" },
   modalPrimary: {
     backgroundColor: colors.primary,
-    borderRadius: 999,
+    borderRadius: 10,
     paddingHorizontal: 20,
     paddingVertical: 10,
   },

@@ -9,7 +9,7 @@ import {retryWorkouts,
   getSplitAccent,
 } from "./data";
 import {Action} from "./TrainingTools";
-import {cycleKey,slot,validCycle} from "./training";
+import {targetKey,parseTargets,type Targets,cycleKey,slot,validCycle} from "./training";
 import { themed } from "./theme";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -25,19 +25,11 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Session } from "@supabase/supabase-js";
 import * as Haptics from "expo-haptics";
-import { ArrowRight, Check, Plus, Sparkles, Trash2 } from "lucide-react-native";
+import { ArrowRight, ChevronRight, Utensils, Plus, Sparkles, Trash2 } from "lucide-react-native";
 import { AnimatedPressable, colors, haptic, PrimaryButton, RiseIn, Wordmark } from "./ui";
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
 const WEEK_KEYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
-const DAYS_FULL = [
-  "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday",
-];
-
 function startOfDay(d: Date) {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 }
@@ -129,7 +121,8 @@ export function TrainScreen({
   const week = useMemo(() => {
     const out: { key: number; letter: string; num: number; done: boolean; today: boolean }[] = [];
     const todayTs = startOfDay(new Date());
-    for (let i = 6; i >= 0; i--) {
+    const offset=(new Date().getDay()+6)%7;
+    for (let i = offset; i > offset-7; i--) {
       const d = new Date();
       d.setDate(d.getDate() - i);
       const ts = startOfDay(d);
@@ -168,14 +161,23 @@ export function TrainScreen({
     }
   };
 
-  const now = new Date();
-  const dateLine = `${DAYS_FULL[now.getDay()]} · ${now.getDate()} ${MONTHS[now.getMonth()]}`;
-  const trainedCount = week.filter((d) => d.done).length;
-  const heroAccent = next
-    ? ACCENT_COLORS[getSplitAccent(next.name, next.muscle_groups, next.accent ?? "primary")] ??
-      colors.primary
-    : colors.primary;
-
+  const [expanded,expand]=useState(false);
+  const [goals,setGoals]=useState<{id:string;items:Targets}|null>(null);
+  const [protein,showProtein]=useState("");
+  const id=next?.id;
+  useEffect(()=>{
+    let live=true;
+    if(id) AsyncStorage.getItem(targetKey(userId,id)).then(parseTargets).then(items=>{if(live)setGoals({id,items});}).catch(()=>{});
+    const date=new Date();
+    const ds=[date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
+    Promise.all(["ironlog_macro_targets","ironlog_food_logs"].map(key=>AsyncStorage.getItem(key+":"+userId))).then(([t,l])=>{
+      const target=JSON.parse(t??"{}").protein;
+      const amount=(JSON.parse(l??"{}")[ds]??[]).reduce((sum:number,x:{protein:number})=>sum+x.protein,0);
+      if(live&&target)showProtein(Math.round(amount)+" / "+target+" g");
+    }).catch(()=>{});
+    return ()=>{live=false;};
+  },[userId,id]);
+  const initial=(session.user.user_metadata?.full_name||session.user.email||"H").slice(0,1).toUpperCase();
   return (
     <View style={styles.screen}>
       <ScrollView
@@ -184,117 +186,42 @@ export function TrainScreen({
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
       >
-        <RiseIn>
-          <View style={styles.headerRow}>
-            <Wordmark size={18} />
-            <Action label="Profile" run={onProfile}/>
-          </View>
-        </RiseIn>
-
-        <Text style={styles.headerDate}>{dateLine.toUpperCase()}</Text>
-        {pending!==0&&<Action label={pending<0?"Check pending workouts":"Retry sync · "+pending+" pending"} run={()=>void load()}/>}
-        {days === null ? (
-          <View style={styles.loadingBox}>
-            <ActivityIndicator color={colors.primary} />
-          </View>
-        ) : rest ? <Text style={[styles.emptyTitle,{marginVertical:22}]}>{rest}</Text> : next ? (
-          <RiseIn delay={80} style={{ marginTop: 22 }}>
-            <View style={[styles.hero, { borderColor: `${heroAccent}3d` }]}>
-              <View style={[styles.heroAccent, { backgroundColor: heroAccent }]} />
-              <Cover key={next.id} uid={userId} id={next.id}/>
-              <View style={styles.heroTopRow}>
-                <View style={styles.heroLabelRow}>
-                  <View style={[styles.heroDot, { backgroundColor: heroAccent }]} />
-                  <Text style={styles.heroLabel}>
-                    {scheduledId === next.id ? "TODAY'S PLAN" : "NEXT IN ROTATION"}
-                  </Text>
-                </View>
-                <Text style={styles.heroCount}>{exerciseList(next).length} exercises</Text>
-              </View>
-
-              <Text style={styles.heroName} numberOfLines={2}>
-                {next.name}
-              </Text>
-              {muscleLine(next) ? (
-                <Text style={styles.heroMuscles} numberOfLines={2}>
-                  {muscleLine(next)}
-                </Text>
-              ) : null}
-
-              {exerciseList(next).length > 0 ? (
-                <View style={styles.heroList}>
-                  {exerciseList(next)
-                    .slice(0, 3)
-                    .map((ex, i) => (
-                      <View key={ex + i} style={styles.heroExRow}>
-                        <Text style={styles.heroExNum}>{String(i + 1).padStart(2, "0")}</Text>
-                        <Text style={styles.heroExName} numberOfLines={1}>
-                          {ex}
-                        </Text>
-                      </View>
-                    ))}
-                  {exerciseList(next).length > 3 ? (
-                    <Text style={styles.heroMore}>
-                      +{exerciseList(next).length - 3} more
-                    </Text>
-                  ) : null}
-                </View>
-              ) : null}
-
-              <PrimaryButton label="Start workout →" onPress={() => onOpenDay(next)} />
-            </View>
-          </RiseIn>
-        ) : (
-          <RiseIn delay={80} style={{ marginTop: 22 }}>
-            <View style={styles.emptyCard}>
-              <Text style={styles.emptyTitle}>No routines yet</Text>
-              <Text style={styles.emptySub}>
-                Build your first split and it will show up here, ready to log.
-              </Text>
-              <View style={{ marginTop: 18 }}>
-                <PrimaryButton label="Create a routine" onPress={onNewSplit} />
-              </View>
-            </View>
-          </RiseIn>
-        )}
-
-        <View style={{flexDirection:"row",gap:10,marginTop:14,flexWrap:"wrap"}}>
-          <Action label="+ Quick workout" run={onBrowse}/>
-          <Action label="Nutrition" run={onFuel}/>
+        <View style={styles.headerRow}>
+          <Wordmark size={28}/>
+          <Pressable accessibilityLabel="Profile and appearance" onPress={onProfile} style={{width:42,height:42,borderRadius:21,alignItems:"center",justifyContent:"center",backgroundColor:colors.input}}>
+            <Text style={{fontFamily:"Sprint",fontSize:21,color:colors.foreground}}>{initial}</Text>
+          </Pressable>
         </View>
-        <RiseIn delay={140} style={{ marginTop: 24 }}>
-          <View style={styles.weekHeader}>
-            <Text style={styles.sectionLabel}>LAST 7 DAYS</Text>
-            <Text style={styles.weekCount}>
-              {trainedCount} {trainedCount === 1 ? "session" : "sessions"}
-            </Text>
-          </View>
-          <View style={styles.weekRow}>
-            {week.map((d) => (
-              <View key={d.key} style={styles.weekCol}>
-                <Text style={[styles.weekLetter, d.today && { color: colors.foreground }]}>
-                  {d.letter}
-                </Text>
-                <View
-                  style={[
-                    styles.weekDot,
-                    d.done && { backgroundColor: colors.primary },
-                    !d.done && d.today && styles.weekDotToday,
-                  ]}
-                >
-                  {d.done ? (
-                    <Check size={13} color={colors.primaryForeground} strokeWidth={3} />
-                  ) : (
-                    <Text style={[styles.weekNum, d.today && { color: colors.foreground }]}>
-                      {d.num}
-                    </Text>
-                  )}
-                </View>
-              </View>
-            ))}
-          </View>
-        </RiseIn>
-
+        <View style={{flexDirection:"row",marginVertical:19}}>
+          {week.map(d=><View key={d.key} style={{flex:1,alignItems:"center",gap:5}}>
+            <Text style={{fontFamily:"Body",color:colors.mutedForeground,fontSize:14}}>{d.letter}</Text>
+            <View style={{width:34,height:34,borderRadius:17,alignItems:"center",justifyContent:"center",backgroundColor:d.today?colors.primary:"transparent"}}>
+              <Text style={{fontFamily:"Strong",fontSize:17,color:d.today?colors.primaryForeground:colors.foreground}}>{d.num}</Text>
+              {d.done&&<View style={{position:"absolute",bottom:-5,width:5,height:5,borderRadius:3,backgroundColor:colors.brand}}/>}
+            </View>
+          </View>)}
+        </View>
+        {pending!==0&&<Action label={pending<0?"Check pending workouts":"Retry sync · "+pending+" pending"} run={()=>void load()}/>}
+        {days===null?<ActivityIndicator color={colors.primary}/>:rest?<Text style={styles.emptyTitle}>{rest}</Text>:next?<>
+          <Cover key={next.id} uid={userId} id={next.id} name={next.name} count={exerciseList(next).length} subtitle={scheduledId===next.id?"TODAY":"UP NEXT"}/>
+          <View style={{marginTop:12}}><PrimaryButton label="Start workout  →" onPress={()=>onOpenDay(next)}/></View>
+          <Text style={{fontFamily:"Sprint",fontSize:27,color:colors.foreground,marginTop:20,marginBottom:4}}>On the plan</Text>
+          {exerciseList(next).slice(0,expanded?undefined:3).map((name,i)=>{
+            const g=goals?.id===next.id?goals.items[name]:null;
+            return <View key={i} style={{minHeight:46,paddingVertical:10,alignItems:"center",flexDirection:"row",gap:8,borderBottomWidth:1,borderColor:colors.border}}>
+              <Text style={{fontFamily:"Body",flex:1,fontSize:17,color:colors.foreground}}>{name}</Text>
+              <Text style={{fontFamily:"Strong",fontSize:16,color:colors.mutedForeground}}>{g?.sets||g?.reps?(g.sets||"–")+" × "+(g.reps||"–"):String(i+1).padStart(2,"0")}</Text>
+            </View>
+          })}
+          <Pressable onPress={()=>exerciseList(next).length>3?expand(!expanded):onEditSplit(next)} style={{paddingVertical:14}}>
+            <Text style={{color:colors.brand,fontFamily:"Strong",fontSize:16}}>{exerciseList(next).length>3?expanded?"Show less":"View all "+exerciseList(next).length:"Edit routine"}</Text>
+          </Pressable>
+        </>:<PrimaryButton label="Create a routine" onPress={onNewSplit}/>}
+        <Pressable onPress={onFuel} style={{flexDirection:"row",alignItems:"center",paddingVertical:17,borderTopWidth:1,borderColor:colors.border,gap:10}}>
+          <Utensils size={19} color={colors.foreground}/><Text style={{fontFamily:"Sprint",color:colors.foreground,fontSize:22,flex:1}}>Nutrition</Text>
+          <Text style={{fontFamily:"Body",fontSize:16,color:colors.foreground}}>{protein||"Open diary"}</Text><ChevronRight size={18} color={colors.mutedForeground}/>
+        </Pressable>
+        <Pressable style={{paddingVertical:12}} onPress={onBrowse}><Text style={{fontFamily:"Strong",fontSize:16,color:colors.brand}}>+ Quick workout</Text></Pressable>
         <RiseIn delay={200} style={{ marginTop: 26 }}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionLabel}>

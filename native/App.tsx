@@ -1,3 +1,7 @@
+import {useFonts} from "expo-font";
+import {BarlowCondensed_800ExtraBold_Italic} from "@expo-google-fonts/barlow-condensed/800ExtraBold_Italic";
+import {Barlow_500Medium} from "@expo-google-fonts/barlow/500Medium";
+import {Barlow_600SemiBold} from "@expo-google-fonts/barlow/600SemiBold";
 import {useTheme, themed } from "./src/theme";
 import {Library,Action} from "./src/TrainingTools";
 import {quickDay} from "./src/training";
@@ -13,7 +17,7 @@ import {Alert,
   TextInput,
   View,
 } from "react-native";
-import {BookOpen, CalendarDays, Dumbbell, LockKeyhole, Mail, TrendingUp } from "lucide-react-native";
+import {BookOpen, Layers, LockKeyhole, Mail, House } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { runTopBackHandler } from "./src/back";
@@ -241,10 +245,9 @@ function AuthScreen({
 }
 
 const TABS: { key: TabKey; label: string; icon: LucideIcon }[] = [
-  { key: "train", label: "Today", icon: Dumbbell },
-  { key: "plan", label: "Programs", icon: CalendarDays },
-  { key: "library", label: "Library", icon: BookOpen },
-  { key: "progress", label: "Logbook", icon: TrendingUp },
+  { key: "train", label: "Today", icon: House },
+  { key: "plan", label: "Program", icon: Layers },
+  { key: "progress", label: "Logbook", icon: BookOpen },
 ];
 
 /** One tab item: the active pill fades in and every tap springs. */
@@ -288,7 +291,7 @@ function TabBar({
   return (
     <SafeAreaView style={tabStyles.bar}>
       {TABS.map((t) => (
-        <TabItem key={t.key} t={t} active={(tab==="history"?"progress":tab==="fuel"||tab==="settings"?"train":tab)===t.key} onChange={onChange} />
+        <TabItem key={t.key} t={t} active={(tab==="library"?"plan":tab==="history"?"progress":tab==="fuel"||tab==="settings"?"train":tab)===t.key} onChange={onChange} />
       ))}
     </SafeAreaView>
   );
@@ -322,8 +325,8 @@ const tabStyles = themed(() => StyleSheet.create({
     borderColor: colors.border,
   },
   item: { flex: 1, alignItems: "center", paddingVertical: 9, gap: 3, margin: 4, borderRadius: 20 },
-  itemActive: { backgroundColor: "#e672361a" },
-  label: { color: colors.mutedForeground, fontSize: 10, fontWeight: "700" },
+  itemActive: { opacity:1 },
+  label: { color: colors.mutedForeground, fontSize: 13, fontFamily:"Strong" },
 }));
 
 /** Launch splash: wordmark fades in, brand bar pulses while we restore. */
@@ -531,10 +534,17 @@ function AppInner() {
         <>
           {/* keyed remount gives every tab switch a soft rise-in */}
           <RiseIn key={tab} style={styles.flex}>
-            {(tab==="progress"||tab==="history")&&<View style={{flexDirection:"row",gap:8,paddingHorizontal:16}}>
-              <Action label="Progress" selected={tab==="progress"} run={()=>setTab("progress")}/>
-              <Action label="History" selected={tab==="history"} run={()=>setTab("history")}/>
-            </View>}
+            {(["plan","library","progress","history"] as TabKey[]).includes(tab)&&
+              <View style={{paddingHorizontal:20,paddingTop:12}}>
+                <Text style={{fontFamily:"Sprint",fontSize:38,color:colors.foreground}}>{tab==="plan"||tab==="library"?"Program":"Logbook"}</Text>
+                <View style={{flexDirection:"row",borderBottomWidth:1,borderColor:colors.border,gap:22}}>
+                {(tab==="plan"||tab==="library"?["plan","library"] as const:["progress","history"] as const).map(key=>
+                 <Pressable key={key} accessibilityRole="tab" accessibilityState={{selected:key===tab}} onPress={()=>setTab(key)}
+                  style={{paddingVertical:12,borderBottomWidth:2,borderColor:key===tab?colors.brand:"transparent"}}>
+                   <Text style={{fontFamily:"Strong",fontSize:17,color:key===tab?colors.foreground:colors.mutedForeground}}>{{plan:"My routines",library:"Exercise library",progress:"Progress",history:"History"}[key]}</Text>
+                 </Pressable>)}
+                </View>
+              </View>}
             {(tab==="settings"||tab==="fuel")&&<Action label="‹ Today" run={()=>setTab("train")}/>}
             {tab==="library" ? (
               <Library uid={session.user.id} start={names=>openWorkout(quickDay(session.user.id,names))}
@@ -730,6 +740,8 @@ const styles = themed(() => StyleSheet.create({
 }));
 
 export default function App() {
+  const [loaded,error]=useFonts({Sprint:BarlowCondensed_800ExtraBold_Italic, Body:Barlow_500Medium, Strong:Barlow_600SemiBold});
+  if(!loaded&&!error)return <View style={{flex:1,backgroundColor:"#101113"}}/>;
   return (
     <CrashBoundary>
       <SafeAreaProvider>
