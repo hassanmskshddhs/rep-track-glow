@@ -5,19 +5,19 @@ import {Barlow_600SemiBold} from "@expo-google-fonts/barlow/600SemiBold";
 import {useTheme, themed } from "./src/theme";
 import {Library,Action} from "./src/TrainingTools";
 import {quickDay} from "./src/training";
-import {Alert,
+import {Alert, Modal, SafeAreaView,
   Animated,
   BackHandler,
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  SafeAreaView,
+
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
-import {BookOpen, Layers, LockKeyhole, Mail, House } from "lucide-react-native";
+import {Plus, UserRound, ChartNoAxesColumn, Dumbbell, Scale, ListPlus, CalendarPlus, Play, ChevronRight, LockKeyhole, Mail, House } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { runTopBackHandler } from "./src/back";
@@ -245,9 +245,10 @@ function AuthScreen({
 }
 
 const TABS: { key: TabKey; label: string; icon: LucideIcon }[] = [
-  { key: "train", label: "Today", icon: House },
-  { key: "plan", label: "Program", icon: Layers },
-  { key: "progress", label: "Logbook", icon: BookOpen },
+  { key: "train", label: "Home", icon: House },
+  { key: "plan", label: "Workouts", icon: Dumbbell },
+  { key: "progress", label: "Progress", icon: ChartNoAxesColumn },
+  {key:"settings",label:"Profile",icon:UserRound},
 ];
 
 /** One tab item: the active pill fades in and every tap springs. */
@@ -281,20 +282,32 @@ function TabItem({
 }
 
 /** Bottom navigation bar with vector icons. */
-function TabBar({
-  tab,
-  onChange,
-}: {
-  tab: TabKey;
-  onChange: (t: TabKey) => void;
-}) {
-  return (
-    <SafeAreaView style={tabStyles.bar}>
-      {TABS.map((t) => (
-        <TabItem key={t.key} t={t} active={(tab==="library"?"plan":tab==="history"?"progress":tab==="fuel"||tab==="settings"?"train":tab)===t.key} onChange={onChange} />
-      ))}
-    </SafeAreaView>
-  );
+function TabBar({tab,onChange,actions}:{tab:TabKey;onChange:(key:TabKey)=>void;actions:[string,LucideIcon,()=>void][]}) {
+  const [show,setShow]=useState(false);
+  const selected=tab==="library"?"plan":tab==="history"?"progress":tab==="fuel"?"train":tab;
+  return <View style={tabStyles.bar}>
+    {TABS.map((t,i)=><React.Fragment key={t.key}>
+      {i===2&&<Pressable accessibilityRole="button" accessibilityLabel="Quick actions" onPress={()=>{haptic(()=>Haptics.selectionAsync());setShow(true)}}
+        style={{width:54,height:54,borderRadius:27,backgroundColor:"#F38450",alignItems:"center",justifyContent:"center",alignSelf:"center",marginTop:-12}}>
+        <Plus size={29} color="#191410"/>
+      </Pressable>}
+      <TabItem t={t} active={selected===t.key} onChange={onChange}/>
+    </React.Fragment>)}
+    <Modal visible={show} transparent animationType="fade" onRequestClose={()=>setShow(false)}>
+      <View style={{flex:1,justifyContent:"flex-end",backgroundColor:"#0008"}}>
+        <Pressable accessibilityLabel="Dismiss" style={{flex:1}} onPress={()=>setShow(false)}/>
+        <View style={{backgroundColor:colors.card,borderTopLeftRadius:28,borderTopRightRadius:28,padding:22,paddingBottom:36}}>
+          <Text style={{fontFamily:"Strong",fontSize:25,color:colors.foreground,marginBottom:12}}>Quick actions</Text>
+          {actions.map(([title,Icon,run])=><Pressable key={title} accessibilityRole="button" onPress={()=>{setShow(false);run()}}
+            style={{minHeight:57,alignItems:"center",flexDirection:"row",gap:16,borderBottomWidth:1,borderColor:colors.border}}>
+            <Icon size={21} color={colors.brand}/><Text style={{flex:1,fontFamily:"Body",fontSize:18,color:colors.foreground}}>{title}</Text>
+            <ChevronRight size={17} color={colors.mutedForeground}/>
+          </Pressable>)}
+          <Pressable onPress={()=>setShow(false)} style={{paddingTop:20,alignItems:"center"}}><Text style={{color:colors.foreground,fontSize:16}}>Cancel</Text></Pressable>
+        </View>
+      </View>
+    </Modal>
+  </View>
 }
 
 const bannerStyles = themed(() => StyleSheet.create({
@@ -326,7 +339,7 @@ const tabStyles = themed(() => StyleSheet.create({
   },
   item: { flex: 1, alignItems: "center", paddingVertical: 9, gap: 3, margin: 4, borderRadius: 20 },
   itemActive: { opacity:1 },
-  label: { color: colors.mutedForeground, fontSize: 13, fontFamily:"Strong" },
+  label: { color: colors.mutedForeground, fontSize: 12, fontFamily:"Strong" },
 }));
 
 /** Launch splash: wordmark fades in, brand bar pulses while we restore. */
@@ -413,6 +426,8 @@ function AppInner() {
   const [editingSplit, setEditingSplit] = useState<CustomDay | "new" | null>(null);
   const [coachOpen, setCoachOpen] = useState(false);
   const [onboarded, setOnboarded] = useState<boolean | null>(null);
+  const [custom,setCustom]=useState(false);
+  const [measurement,setMeasurement]=useState(0);
   const [tab, setTab] = useState<TabKey>("train");
   // Workout left in progress: logger stays mounted but hidden, banner shows.
   const [loggerHidden, setLoggerHidden] = useState(false);
@@ -505,11 +520,11 @@ function AppInner() {
     <View style={[styles.flex, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <StatusBar style={light?"dark":"light"} />
       {session && editingSplit ? (
-        <SplitEditorScreen key={session.user.id} initialExercises={seed} initialName={seedName}
+        <SplitEditorScreen startCustom={custom} key={session.user.id} initialExercises={seed} initialName={seedName}
           session={session}
           existing={editingSplit === "new" ? null : editingSplit}
-          onDone={() => {setEditingSplit(null);setTab("plan");}}
-          onBack={() => setEditingSplit(null)}
+          onDone={() => {setCustom(false);setEditingSplit(null);setTab("plan");}}
+          onBack={() => {setCustom(false);setEditingSplit(null)}}
         />
       ) : session && onboarded === false ? (
         <OnboardingScreen userId={session.user.id} onDone={() => setOnboarded(true)} />
@@ -539,13 +554,13 @@ function AppInner() {
                 <Text style={{fontFamily:"Sprint",fontSize:38,color:colors.foreground}}>{tab==="plan"||tab==="library"?"Program":"Logbook"}</Text>
                 <View style={{flexDirection:"row",borderBottomWidth:1,borderColor:colors.border,gap:22}}>
                 {(tab==="plan"||tab==="library"?["plan","library"] as const:["progress","history"] as const).map(key=>
-                 <Pressable key={key} accessibilityRole="tab" accessibilityState={{selected:key===tab}} onPress={()=>setTab(key)}
+                 <Pressable key={key} accessibilityRole="tab" accessibilityState={{selected:key===tab}} onPress={()=>{setMeasurement(0);setTab(key)}}
                   style={{paddingVertical:12,borderBottomWidth:2,borderColor:key===tab?colors.brand:"transparent"}}>
                    <Text style={{fontFamily:"Strong",fontSize:17,color:key===tab?colors.foreground:colors.mutedForeground}}>{{plan:"My routines",library:"Exercise library",progress:"Progress",history:"History"}[key]}</Text>
                  </Pressable>)}
                 </View>
               </View>}
-            {(tab==="settings"||tab==="fuel")&&<Action label="‹ Today" run={()=>setTab("train")}/>}
+            {(tab==="fuel")&&<Action label="‹ Today" run={()=>setTab("train")}/>}
             {tab==="library" ? (
               <Library uid={session.user.id} start={names=>openWorkout(quickDay(session.user.id,names))}
                 build={names=>{setSeedName("");setSeed(names);setEditingSplit("new");}}/>
@@ -567,7 +582,7 @@ function AppInner() {
           ) : tab === "history" ? (
             <HistoryScreen session={session} />
           ) : tab === "progress" ? (
-            <ProgressScreen session={session} />
+            <ProgressScreen key={measurement} startBody={!!measurement} session={session} />
           ) : tab === "fuel" ? (
             <NutritionScreen session={session} />
           ) : (
@@ -600,7 +615,13 @@ function AppInner() {
               ) : null}
             </Pressable>
           ) : null}
-          <TabBar tab={tab} onChange={setTab} />
+          <TabBar tab={tab} onChange={key=>{setMeasurement(0);setTab(key)}} actions={[
+            [activeDay?"Resume workout":"Start empty workout",Play,()=>{setMeasurement(0);if(activeDay)setLoggerHidden(false);else openWorkout(quickDay(session.user.id,[]))}],
+            ["Create workout",ListPlus,()=>setTab("library")],
+            ["Create split",CalendarPlus,()=>{setMeasurement(0);setSeedName("");setSeed([]);setEditingSplit("new")}],
+            ["Log body weight",Scale,()=>{setMeasurement(Date.now());setTab("progress")}],
+            ["Add custom exercise",Dumbbell,()=>{setMeasurement(0);setCustom(true);setSeedName("");setSeed([]);setEditingSplit("new")}]
+          ]}/>
         </>
       ) : screen === "welcome" ? (
         <WelcomeScreen onStart={() => setScreen("auth")} />

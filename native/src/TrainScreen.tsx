@@ -1,5 +1,5 @@
 import {Cover} from "./Cover";
-import {retryWorkouts,
+import {getNamespacedItem,retryWorkouts,
   ACCENT_COLORS,
   CustomDay,
   deleteCustomDay,
@@ -13,7 +13,7 @@ import {targetKey,parseTargets,type Targets,cycleKey,slot,validCycle} from "./tr
 import { themed } from "./theme";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ActivityIndicator,
+  Image,ActivityIndicator,
   Modal,
   Pressable,
   RefreshControl,
@@ -177,7 +177,19 @@ export function TrainScreen({
     }).catch(()=>{});
     return ()=>{live=false;};
   },[userId,id]);
-  const initial=(session.user.user_metadata?.full_name||session.user.email||"H").slice(0,1).toUpperCase();
+  const [photo,setPhoto]=useState<string|null>(null);
+  const [name,setName]=useState("");
+  useEffect(()=>{
+    let live=true;
+    getNamespacedItem("ironlog.profile.photo.v1",userId).then(v=>{if(live)setPhoto(v)}).catch(()=>{});
+    getNamespacedItem("ironlog.profile.v1",userId).then(v=>{
+      const profile=JSON.parse(v||"{}");
+      if(live)setName(profile.displayName?.trim()||profile.firstName?.trim()||"");
+    }).catch(()=>{});
+    return ()=>{live=false};
+  },[userId]);
+  const first=(name||session.user.user_metadata?.full_name||session.user.email?.split("@")[0]||"Athlete").split(" ")[0];
+  const initial=first.slice(0,1).toUpperCase();
   return (
     <View style={styles.screen}>
       <ScrollView
@@ -189,22 +201,22 @@ export function TrainScreen({
         <View style={styles.headerRow}>
           <Wordmark size={28}/>
           <Pressable accessibilityLabel="Profile and appearance" onPress={onProfile} style={{width:42,height:42,borderRadius:21,alignItems:"center",justifyContent:"center",backgroundColor:colors.input}}>
-            <Text style={{fontFamily:"Sprint",fontSize:21,color:colors.foreground}}>{initial}</Text>
+            {photo?<Image source={{uri:photo}} onError={()=>setPhoto(null)} style={{width:42,height:42,borderRadius:21}}/>:<Text style={{fontFamily:"Strong",fontSize:21,color:colors.foreground}}>{initial}</Text>}
           </Pressable>
         </View>
-        <View style={{flexDirection:"row",marginVertical:19}}>
-          {week.map(d=><View key={d.key} style={{flex:1,alignItems:"center",gap:5}}>
-            <Text style={{fontFamily:"Body",color:colors.mutedForeground,fontSize:14}}>{d.letter}</Text>
-            <View style={{width:34,height:34,borderRadius:17,alignItems:"center",justifyContent:"center",backgroundColor:d.today?colors.primary:"transparent"}}>
-              <Text style={{fontFamily:"Strong",fontSize:17,color:d.today?colors.primaryForeground:colors.foreground}}>{d.num}</Text>
-              {d.done&&<View style={{position:"absolute",bottom:-5,width:5,height:5,borderRadius:3,backgroundColor:colors.brand}}/>}
+        <Text numberOfLines={1} style={{fontFamily:"Body",fontSize:27,color:colors.foreground,marginTop:14}}>Hello, <Text style={{fontFamily:"Strong"}}>{first}</Text></Text>
+        <View style={{flexDirection:"row",marginVertical:16,gap:4}}>
+          {week.map(d=><View key={d.key} style={{flex:1,alignItems:"center",gap:4,paddingVertical:8,borderRadius:14,backgroundColor:d.today?"#F38450":colors.card}}>
+            <Text style={{fontFamily:"Body",color:d.today?"#161310":colors.mutedForeground,fontSize:12}}>{WEEK_KEYS[new Date(d.key).getDay()]}</Text>
+            <View style={{width:30,height:24,borderRadius:17,alignItems:"center",justifyContent:"center",backgroundColor:"transparent"}}>
+              <Text style={{fontFamily:"Strong",fontSize:17,color:d.today?"#161310":colors.foreground}}>{d.num}</Text>
+              {d.done&&<View style={{position:"absolute",bottom:-5,width:5,height:5,borderRadius:3,backgroundColor:d.today?"#161310":colors.brand}}/>}
             </View>
           </View>)}
         </View>
         {pending!==0&&<Action label={pending<0?"Check pending workouts":"Retry sync · "+pending+" pending"} run={()=>void load()}/>}
         {days===null?<ActivityIndicator color={colors.primary}/>:rest?<Text style={styles.emptyTitle}>{rest}</Text>:next?<>
-          <Cover key={next.id} uid={userId} id={next.id} name={next.name} count={exerciseList(next).length} subtitle={scheduledId===next.id?"TODAY":"UP NEXT"}/>
-          <View style={{marginTop:12}}><PrimaryButton label="Start workout  →" onPress={()=>onOpenDay(next)}/></View>
+          <Cover start={()=>onOpenDay(next)} key={next.id} uid={userId} id={next.id} name={next.name} count={exerciseList(next).length} subtitle={scheduledId===next.id?"TODAY":"UP NEXT"}/>
           <Text style={{fontFamily:"Sprint",fontSize:27,color:colors.foreground,marginTop:20,marginBottom:4}}>On the plan</Text>
           {exerciseList(next).slice(0,expanded?undefined:3).map((name,i)=>{
             const g=goals?.id===next.id?goals.items[name]:null;
@@ -577,3 +589,4 @@ const styles = themed(() => StyleSheet.create({
   },
   modalDangerText: { color: "#20120f", fontSize: 14, fontWeight: "800" },
 }));
+

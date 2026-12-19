@@ -35,10 +35,10 @@ const BODY_FIELDS = [
 ] as const;
 type BodyFieldKey = (typeof BODY_FIELDS)[number]["key"];
 
-function BodySection({ userId }: { userId: string }) {
+function BodySection({ userId,startBody }: { userId: string;startBody:boolean }) {
   const [rows, setRows] = useState<BodyMeasurement[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startBody);
   useBackHandler(open, () => {
     setOpen(false);
     return true;
@@ -154,7 +154,7 @@ function BodySection({ userId }: { userId: string }) {
         </View>
       )}
 
-      <Modal visible={open} transparent animationType="fade">
+      <Modal onRequestClose={()=>setOpen(false)} visible={open} transparent animationType="fade">
         <View style={styles.bodyBackdrop}>
           <View style={styles.bodyCard}>
             <Text style={styles.bodyTitle}>Log measurements</Text>
@@ -256,7 +256,7 @@ function LineChart({
 }
 
 
-export function ProgressScreen({ session }: { session: Session }) {
+export function ProgressScreen({ session,startBody=false }: { session: Session;startBody?:boolean }) {
   const userId = session.user.id;
   const [data, setData] = useState<ProgressData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -459,7 +459,7 @@ export function ProgressScreen({ session }: { session: Session }) {
               </RiseIn>
             )}
 
-            <BodySection userId={userId} />
+            <BodySection startBody={startBody} userId={userId} />
 
             {data.overview.workoutsThisMonth === 0 && data.prs.length === 0 && (
               <View style={styles.empty}>

@@ -24,14 +24,14 @@ import { EXERCISE_DB, MUSCLE_GROUPS } from "./exercises";
 const ACCENT_OPTIONS = ["push", "pull", "legs", "upper", "primary"] as const;
 
 export function SplitEditorScreen({
-  initialName="",
+  startCustom=false,initialName="",
   initialExercises = [],
   session,
   existing,
   onDone,
   onBack,
 }: {
-  initialName?:string;
+  startCustom?:boolean;initialName?:string;
   initialExercises?: string[];
   session: Session;
   existing: CustomDay | null;
@@ -62,7 +62,7 @@ export function SplitEditorScreen({
   // exercise picker state
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<string>("All");
-  const [customOpen, setCustomOpen] = useState(false);
+  const [customOpen, setCustomOpen] = useState(startCustom);
   const [customName, setCustomName] = useState("");
   const [customMuscle, setCustomMuscle] = useState<string>("Chest");
   const [customList, setCustomList] = useState<{ name: string; muscles: string[] }[]>([]);
@@ -352,7 +352,7 @@ export function SplitEditorScreen({
         </Pressable>
       </ScrollView>
 
-      <Modal onRequestClose={() => {if(!writing)setCustomOpen(false);}} visible={customOpen} transparent animationType="fade">
+      <Modal onRequestClose={() => {if(!writing)setCustomOpen(false);}} visible={ready&&customOpen} transparent animationType="fade">
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Custom exercise</Text>
