@@ -284,7 +284,7 @@ function TabItem({
 /** Bottom navigation bar with vector icons. */
 function TabBar({tab,onChange,actions}:{tab:TabKey;onChange:(key:TabKey)=>void;actions:[string,LucideIcon,()=>void][]}) {
   const [show,setShow]=useState(false);
-  const selected=tab==="library"?"plan":tab==="history"?"progress":tab==="fuel"?"train":tab;
+  const selected=tab==="library"?"plan":tab==="history"?"progress":tab==="fuel"?"settings":tab;
   return <View style={tabStyles.bar}>
     {TABS.map((t,i)=><React.Fragment key={t.key}>
       {i===2&&<Pressable accessibilityRole="button" accessibilityLabel="Quick actions" onPress={()=>{haptic(()=>Haptics.selectionAsync());setShow(true)}}
@@ -460,7 +460,7 @@ function AppInner() {
         return true;
       }
       if (session && tab !== "train") {
-        setTab("train");
+        setTab(tab==="fuel"?"settings":"train");
         return true;
       }
       if (!session && screen === "auth") {
@@ -560,12 +560,12 @@ function AppInner() {
                  </Pressable>)}
                 </View>
               </View>}
-            {(tab==="fuel")&&<Action label="‹ Today" run={()=>setTab("train")}/>}
+            {(tab==="fuel")&&<Action label="‹ Profile" run={()=>setTab("settings")}/>}
             {tab==="library" ? (
               <Library uid={session.user.id} start={names=>openWorkout(quickDay(session.user.id,names))}
                 build={names=>{setSeedName("");setSeed(names);setEditingSplit("new");}}/>
             ) : tab === "train" ? (
-            <TrainScreen onBrowse={() => setTab("library")} onProfile={() => setTab("settings")} onFuel={() => setTab("fuel")}
+            <TrainScreen onBrowse={() => setTab("library")} onProfile={() => setTab("settings")}
               session={session}
               onOpenDay={openWorkout}
               onOpenCoach={() => setCoachOpen(true)}
@@ -586,7 +586,7 @@ function AppInner() {
           ) : tab === "fuel" ? (
             <NutritionScreen session={session} />
           ) : (
-            <SettingsScreen
+            <SettingsScreen onNutrition={()=>setTab("fuel")} onHistory={()=>setTab("history")}
               session={session}
               onSignOut={() => {
                 setActiveDay(null);

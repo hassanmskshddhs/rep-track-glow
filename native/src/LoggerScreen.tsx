@@ -1,3 +1,4 @@
+import {readDefaults, workoutKey} from "./workoutDefaults";
 import {Focus} from "./Focus";
 import {useLibrary} from "./TrainingTools";
 import {searchLibrary} from "./programTools";
@@ -329,12 +330,26 @@ export function LoggerScreen({
   const [hydrated, setHydrated] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   // Rest timer: auto-starts when a set is marked done.
+  const [defaults,setDefaults] = useState(()=>readDefaults(null));
   const [restTarget, setRestTarget] = useState(90);
   const [restFor, setRestFor] = useState<string | null>(null);
   const [restByEx, setRestByEx] = useState<Record<string, number>>({});
   const [restDeadline, setRestDeadline] = useState<number | null>(null);
   const [restRemaining, setRestRemaining] = useState(90);
   const [restTotal, setRestTotal] = useState(90);
+  useEffect(()=>{
+    let active=true;
+    AsyncStorage.getItem(workoutKey(userId)).then(raw=>{
+      if(!active)return;
+      const value=readDefaults(raw);
+      setDefaults(value);
+      showOverview(value.overview);
+      setRestTarget(value.rest);
+      setRestRemaining(value.rest);
+      setRestTotal(value.rest);
+    }).catch(()=>{});
+    return ()=>{active=false};
+  },[userId]);
   const [reviewOpen, setReviewOpen] = useState(false);
   // Hardware back: close whatever sheet/dialog is open, topmost first.
   const anyOverlay = !!(
@@ -543,7 +558,7 @@ export function LoggerScreen({
       haptic(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium));
       // In a superset chain, rest only starts after the last linked exercise.
       if (links[ex] && exercises.indexOf(ex) < exercises.length - 1) return;
-      const t = restByEx[ex] ?? restTarget;
+      const t = restByEx[ex] ?? defaults.rest;
       setRestFor(ex);
       setRestTarget(t);
       setRestRemaining(t);
@@ -796,7 +811,7 @@ export function LoggerScreen({
           }
           toggleSetDone(ex,i);
         }}
-        running={!!restDeadline} byEx={restByEx} rest={restTarget} remaining={restRemaining} total={restTotal}
+        running={!!restDeadline} weightStep={defaults.step} byEx={restByEx} rest={defaults.rest} remaining={restRemaining} total={restTotal}
         remember={rememberRest} restFor={restFor}
         undoIndex={lastLogged&&lastLogged.name===restFor&&state[lastLogged.name]?.[lastLogged.index]?.done?lastLogged.index:-1}
         undo={()=>{if(lastLogged)toggleSetDone(lastLogged.name,lastLogged.index);setRestDeadline(null);rememberLog(null);}}

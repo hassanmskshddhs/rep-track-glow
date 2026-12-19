@@ -13,14 +13,14 @@ function Stepper({label,value,step,change}:{label:string;value:string;step:numbe
     <Text style={s.text}>{label}</Text>
     <View style={s.step}>
       <Pressable accessibilityLabel={"Decrease "+label} style={s.hit} onPress={()=>adjust(-1)}><Text style={s.sign}>−</Text></Pressable>
-      <TextInput accessibilityLabel={label} selectTextOnFocus keyboardType={step===1?"number-pad":"decimal-pad"} placeholder="–" placeholderTextColor={colors.mutedForeground} value={value} onChangeText={change} style={s.value}/>
+      <TextInput accessibilityLabel={label} selectTextOnFocus keyboardType={label==="Reps"?"number-pad":"decimal-pad"} placeholder="–" placeholderTextColor={colors.mutedForeground} value={value} onChangeText={change} style={s.value}/>
       <Pressable accessibilityLabel={"Increase "+label} style={s.hit} onPress={()=>adjust(1)}><Text style={s.sign}>+</Text></Pressable>
     </View>
   </View>
 }
 export function Focus(p:{
   day:string;elapsed:number;names:string[];sets:Record<string,Row[]>;insights:Record<string,ExerciseInsight>;
-  rest:number;total:number;remaining:number;running:boolean;restFor:string|null;byEx:Record<string,number>;
+  weightStep:number;rest:number;total:number;remaining:number;running:boolean;restFor:string|null;byEx:Record<string,number>;
   undoIndex:number;hide:()=>void;review:()=>void;advanced:()=>void;extend:()=>void;skip:()=>void;undo:()=>void;
   start:()=>void;started:boolean;remember:(name:string,v:number)=>void;add:(name:string)=>void;
   log:(name:string,i:number)=>void;change:(name:string,i:number,field:"weight"|"reps",value:string)=>void;
@@ -83,7 +83,7 @@ export function Focus(p:{
       <Pressable onPress={()=>{p.add(name);select(rows.length)}} hitSlop={9}><Text style={s.link}>+ Set</Text></Pressable>
     </View>
     {active&&<View style={[s.line,{gap:12}]}>
-      <Stepper label="Weight (kg)" step={2.5} value={active.weight} change={v=>p.change(name,index,"weight",v)}/>
+      <Stepper label="Weight (kg)" step={p.weightStep} value={active.weight} change={v=>p.change(name,index,"weight",v)}/>
       <Stepper label="Reps" step={1} value={active.reps} change={v=>p.change(name,index,"reps",v)}/>
     </View>}
     {active?.done&&<Pressable onPress={()=>{p.log(name,index);select(null)}} style={{paddingTop:15}}><Text style={s.link}>Mark incomplete</Text></Pressable>}

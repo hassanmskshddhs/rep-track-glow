@@ -1,7 +1,9 @@
+import {readDefaults, restChoices, stepChoices, workoutKey} from "./workoutDefaults";
+import {Settings2, Settings, UserRound, History, Utensils, ArrowLeft, Dumbbell, Palette, Database, Timer, Weight, LayoutList, type LucideIcon} from "lucide-react-native";
 import {AppearancePicker, themed } from "./theme";
 import React, { useEffect, useState } from "react";
 import {
-  Image,
+  Alert, Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -16,10 +18,9 @@ import {
 import { useBackHandler } from "./back";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Session } from "@supabase/supabase-js";
-import { colors, RiseIn, Wordmark } from "./ui";
+import { colors, RiseIn } from "./ui";
 import {
   Camera,
-  Check,
   ChevronRight,
   Download,
   LogOut,
@@ -49,25 +50,76 @@ type LocalProfile = {
 
 const EMPTY: LocalProfile = { firstName: "", displayName: "", age: "", weight: "", height: "" };
 
-const hasProfileData = (p: LocalProfile) =>
-  !!(p.firstName.trim() || p.displayName.trim() || p.age.trim() || p.weight.trim() || p.height.trim());
+const titles = {profile:"Profile", edit:"Edit profile", settings:"Settings", workouts:"Workout settings", appearance:"Appearance", data:"Data & privacy"};
+type Page = keyof typeof titles;
+function LinkRow({icon:Icon,title,detail,run}:{icon:LucideIcon;title:string;detail:string;run:()=>void}) {
+  return <Pressable accessibilityRole="button" onPress={run} style={({pressed})=>[styles.rowItem,{opacity:pressed?0.65:1}]}>
+    <View style={styles.rowIcon}><Icon size={19} color={colors.brand}/></View>
+    <View style={{flex:1}}>
+      <Text style={styles.rowTitle}>{title}</Text>
+      <Text style={styles.rowSub}>{detail}</Text>
+    </View>
+    <ChevronRight size={18} color={colors.mutedForeground}/>
+  </Pressable>
+}
+
+function Choices({icon:Icon,title,values,selected,choose,hint,disabled}:{
+  icon:LucideIcon;title:string;values:string[];selected:number;choose:(i:number)=>void;hint:string;disabled:boolean
+}) {
+  return <View style={styles.groupPadded}>
+    <View style={{flexDirection:"row",alignItems:"center",gap:9}}>
+      <Icon size={19} color={colors.brand}/><Text style={styles.rowTitle}>{title}</Text>
+    </View>
+    <Text style={[styles.rowSub,{marginVertical:9}]}>{hint}</Text>
+    <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>
+      {values.map((v,i)=><Pressable key={v} accessibilityRole="radio" accessibilityState={{checked:selected===i}}
+        disabled={disabled} onPress={()=>choose(i)} style={{minWidth:44,minHeight:44,flexGrow:1,
+          paddingHorizontal:5,justifyContent:"center",alignItems:"center",borderRadius:13,
+          backgroundColor:selected===i?"#F38450":colors.background}}>
+        <Text style={{fontFamily:"Strong",fontSize:15,color:selected===i?"#181411":colors.foreground}}>{v}</Text>
+      </Pressable>)}
+    </View>
+  </View>
+}
 
 export function SettingsScreen({
   session,
-  onSignOut,
+  onSignOut,onNutrition,onHistory,
 }: {
   session: Session;
-  onSignOut: () => void;
+  onSignOut: () => void;onNutrition:()=>void;onHistory:()=>void;
 }) {
   const [draft, setDraft] = useState<LocalProfile>(EMPTY);
-  const [editingProfile, setEditingProfile] = useState(false);
+  const [profile,setProfile]=useState(EMPTY);
+  const [page,go]=useState<Page>("profile");
+  const [prefs,setPrefs]=useState(()=>readDefaults(null));
+  const [busy,setBusy]=useState(false);
+  const [confirmExit,setConfirmExit]=useState(false);
+  function back(){
+    go(page==="settings"||page==="edit"?"profile":"settings");
+  }
+  useBackHandler(page!=="profile",()=>{back();return true});
+  async function change(patch:Partial<typeof prefs>){
+    const next={...prefs,...patch};
+    setBusy(true);
+    try {
+      await AsyncStorage.setItem(workoutKey(session.user.id),JSON.stringify(next));
+      setPrefs(next);
+    } catch {Alert.alert("Could not save workout preferences")}
+    finally {setBusy(false)}
+  }
+  useEffect(()=>{
+    let live=true;
+    AsyncStorage.getItem(workoutKey(session.user.id)).then(v=>{if(live)setPrefs(readDefaults(v))}).catch(()=>{});
+    return ()=>{live=false};
+  },[session.user.id]);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [photoSheetOpen, setPhotoSheetOpen] = useState(false);
   useBackHandler(photoSheetOpen, () => {
     setPhotoSheetOpen(false);
     return true;
   });
-  const [savedTick, setSavedTick] = useState(false);
+
   const [coachEnabled, setCoachEnabled] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [exportMsg, setExportMsg] = useState<string | null>(null);
@@ -129,6 +181,16 @@ export function SettingsScreen({
         setExportMsg("No logged sets yet - finish a workout first.");
         return;
       }
+      if (Platform.OS === "web") {
+        const url = URL.createObjectURL(new Blob([csv], {type:"text/csv;charset=utf-8"}));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "ironlog-history.csv";
+        link.click();
+        setTimeout(()=>URL.revokeObjectURL(url),30000);
+        setExportMsg(sets+" sets prepared for download.");
+        return;
+      }
       const uri = `${FileSystem.cacheDirectory}ironlog-history.csv`;
       await FileSystem.writeAsStringAsync(uri, csv);
       if (await Sharing.isAvailableAsync()) {
@@ -166,13 +228,9 @@ export function SettingsScreen({
         if (raw) {
           const loaded = { ...EMPTY, ...(JSON.parse(raw) as Partial<LocalProfile>) };
           setDraft(loaded);
-          setEditingProfile(!hasProfileData(loaded));
-        } else {
-          setEditingProfile(true);
+          setProfile(loaded);
         }
-      } catch {
-        setEditingProfile(true);
-      }
+      } catch {Alert.alert("Could not load your profile")}
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -180,12 +238,9 @@ export function SettingsScreen({
   const save = async () => {
     try {
       await AsyncStorage.setItem(nsKey(PROFILE_KEY, session.user.id), JSON.stringify(draft));
-      setSavedTick(true);
-      setEditingProfile(false);
-      setTimeout(() => setSavedTick(false), 2500);
-    } catch {
-      /* ignore */
-    }
+      setProfile(draft);
+      go("profile");
+    } catch {Alert.alert("Could not save your profile")}
   };
 
   const update = (k: keyof LocalProfile, v: string) => setDraft((d) => ({ ...d, [k]: v }));
@@ -231,31 +286,34 @@ export function SettingsScreen({
     (session.user.user_metadata?.full_name as string | undefined) ??
     (session.user.user_metadata?.name as string | undefined);
   const greet =
-    draft.displayName.trim() ||
-    draft.firstName.trim() ||
+    profile.displayName.trim() ||
+    profile.firstName.trim() ||
     (fullName ? fullName.split(/\s+/)[0] : "Athlete");
   const initial = greet.charAt(0).toUpperCase();
 
   const profileChips: string[] = [];
-  if (draft.age.trim()) profileChips.push(`${draft.age.trim()} yrs`);
-  if (draft.weight.trim()) profileChips.push(`${draft.weight.trim()} kg`);
-  if (draft.height.trim()) profileChips.push(`${draft.height.trim()} cm`);
+  if (profile.age.trim()) profileChips.push(`${profile.age.trim()} yrs`);
+  if (profile.weight.trim()) profileChips.push(`${profile.weight.trim()} kg`);
+  if (profile.height.trim()) profileChips.push(`${profile.height.trim()} cm`);
 
   return (
     <KeyboardAvoidingView
       style={styles.screen}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+      <ScrollView key={page} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <RiseIn>
-          <Wordmark size={20} />
+          <View style={{flexDirection:"row",alignItems:"center",gap:10}}>
+            {page!=="profile"&&<Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} style={styles.control}>
+              <ArrowLeft color={colors.foreground} size={22}/>
+            </Pressable>}
+            <Text style={styles.title}>{titles[page]}</Text>
+            {page==="profile"&&<Pressable accessibilityLabel="Settings" accessibilityRole="button" onPress={()=>go("settings")} style={styles.control}>
+              <Settings color={colors.foreground} size={23}/>
+            </Pressable>}
+          </View>
         </RiseIn>
-        <RiseIn delay={80}>
-          <Text style={styles.title}>Settings</Text>
-          <AppearancePicker/>
-        </RiseIn>
-
-        <RiseIn delay={140}>
+        {page==="profile"&&<RiseIn delay={50}>
           <View style={styles.accountCard}>
             <Pressable onPress={() => setPhotoSheetOpen(true)} hitSlop={6} accessibilityLabel="Change profile photo">
               <View style={styles.avatar}>
@@ -278,12 +336,21 @@ export function SettingsScreen({
               </Text>
             </View>
           </View>
-        </RiseIn>
-
-        <RiseIn delay={200}>
-          <Text style={styles.groupLabel}>PROFILE</Text>
+          <Text style={styles.groupLabel}>MY ACCOUNT</Text>
           <View style={styles.group}>
-            {editingProfile ? (
+            <LinkRow icon={UserRound} title="Edit profile" detail={profileChips.join("  ·  ")||"Name and body measurements"} run={()=>{setDraft(profile);go("edit")}}/>
+            <View style={styles.divider}/>
+            <LinkRow icon={Settings2} title="Settings" detail="Workouts, appearance and data" run={()=>go("settings")}/>
+          </View>
+          <Text style={styles.groupLabel}>MY DIARIES</Text>
+          <View style={styles.group}>
+            <LinkRow icon={History} title="Workout history" detail="Review completed sessions" run={onHistory}/>
+            <View style={styles.divider}/>
+            <LinkRow icon={Utensils} title="Nutrition" detail="Food diary and daily targets" run={onNutrition}/>
+          </View>
+        </RiseIn>}
+        {page==="edit"&&<RiseIn>
+          <View style={[styles.group,{marginTop:20}]}>
               <View style={styles.groupPadded}>
                 <Text style={styles.label}>First name</Text>
                 <TextInput
@@ -337,47 +404,47 @@ export function SettingsScreen({
                 <Pressable onPress={save} style={styles.saveButton}>
                   <Text style={styles.saveButtonText}>Save profile</Text>
                 </Pressable>
-                {hasProfileData(draft) ? (
-                  <Pressable onPress={() => setEditingProfile(false)} style={styles.cancelEdit}>
-                    <Text style={styles.cancelEditText}>Cancel</Text>
-                  </Pressable>
-                ) : null}
                 <Text style={styles.onDeviceNote}>Stored on this device only.</Text>
               </View>
-            ) : (
-              <View style={styles.groupPadded}>
-                <View style={styles.profileHeaderRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.profileName}>{greet}</Text>
-                    <Text style={styles.profileSavedAs}>
-                      {savedTick ? "Saved" : "On this device"}
-                    </Text>
-                  </View>
-                  {savedTick ? (
-                    <Check size={16} color={colors.primary} strokeWidth={3} />
-                  ) : null}
-                  <Pressable onPress={() => setEditingProfile(true)} style={styles.editButton} hitSlop={6}>
-                    <Text style={styles.editButtonText}>Edit</Text>
-                  </Pressable>
-                </View>
-                {profileChips.length > 0 ? (
-                  <View style={styles.chipsRow}>
-                    {profileChips.map((c) => (
-                      <View key={c} style={styles.chip}>
-                        <Text style={styles.chipText}>{c}</Text>
-                      </View>
-                    ))}
-                  </View>
-                ) : (
-                  <Text style={styles.profileEmpty}>No body stats added yet.</Text>
-                )}
-              </View>
-            )}
           </View>
-        </RiseIn>
-
-        <RiseIn delay={240}>
+        </RiseIn>}
+        {page==="settings"&&<RiseIn>
           <Text style={styles.groupLabel}>PREFERENCES</Text>
+          <View style={styles.group}>
+            <LinkRow icon={Dumbbell} title="Workouts" detail={prefs.rest+" sec rest  ·  "+prefs.step+" kg steps"} run={()=>go("workouts")}/>
+            <View style={styles.divider}/>
+            <LinkRow icon={Palette} title="Appearance" detail="Dark, light or system" run={()=>go("appearance")}/>
+          </View>
+          <Text style={styles.groupLabel}>ACCOUNT</Text>
+          <View style={styles.group}>
+            <LinkRow icon={Database} title="Data & privacy" detail="Import or export workout history" run={()=>go("data")}/>
+            <View style={styles.divider}/>
+            <Pressable style={styles.rowItem} onPress={()=>setConfirmExit(true)}>
+              <View style={styles.rowIcon}><LogOut size={18} color={colors.destructive}/></View>
+              <Text style={[styles.rowTitle,{color:colors.destructive}]}>Sign out</Text>
+            </Pressable>
+          </View>
+          <Text style={styles.version}>IronLog · v1.0.0</Text>
+        </RiseIn>}
+        {page==="appearance"&&<RiseIn>
+          <View style={[styles.group,{padding:18,marginTop:20}]}>
+            <AppearancePicker/>
+            <Text style={[styles.rowSub,{marginTop:14}]}>System follows the appearance of this device.</Text>
+          </View>
+        </RiseIn>}
+        {page==="workouts"&&<RiseIn>
+          <Text style={styles.groupLabel}>NEW SESSIONS</Text>
+          <View style={styles.group}>
+            <Choices icon={Timer} title="Default rest timer" hint="Seconds after a set. Individual exercise timers take priority."
+              values={restChoices.map(String)} selected={restChoices.indexOf(prefs.rest)} disabled={busy} choose={i=>void change({rest:restChoices[i]})}/>
+            <View style={styles.divider}/>
+            <Choices icon={Weight} title="Weight increment" hint="Kilograms per tap on − or + in Focus."
+              values={stepChoices.map(String)} selected={stepChoices.indexOf(prefs.step)} disabled={busy} choose={i=>void change({step:stepChoices[i]})}/>
+            <View style={styles.divider}/>
+            <Choices icon={LayoutList} title="Starting view" hint="See one movement or all exercises at once."
+              values={["Focus","Overview"]} selected={prefs.overview?1:0} disabled={busy} choose={i=>void change({overview:i===1})}/>
+          </View>
+          <Text style={styles.groupLabel}>COACHING</Text>
           <View style={styles.group}>
             <View style={styles.rowItem}>
               <View style={[styles.rowIcon, { backgroundColor: "#ff845922" }]}>
@@ -397,9 +464,8 @@ export function SettingsScreen({
               />
             </View>
           </View>
-        </RiseIn>
-
-        <RiseIn delay={280}>
+        </RiseIn>}
+        {page==="data"&&<RiseIn>
           <Text style={styles.groupLabel}>YOUR DATA</Text>
           <View style={styles.group}>
             <Pressable onPress={() => void exportCsv()} disabled={exporting} style={styles.rowItem}>
@@ -428,10 +494,8 @@ export function SettingsScreen({
               <ChevronRight size={16} color={colors.mutedForeground} />
             </Pressable>
           </View>
-        </RiseIn>
 
-        <RiseIn delay={320}>
-          <Text style={styles.groupLabel}>ABOUT</Text>
+          <Text style={styles.groupLabel}>PRIVACY</Text>
           <View style={styles.group}>
             <View style={styles.rowItem}>
               <View style={styles.rowIcon}>
@@ -440,25 +504,25 @@ export function SettingsScreen({
               <View style={{ flex: 1 }}>
                 <Text style={styles.rowTitle}>Private by default</Text>
                 <Text style={styles.rowSub}>
-                  Splits and logs stay private to your account. Profile info never leaves this
-                  device.
+                  Your profile photo and personal details are saved on this device. Exported CSV files contain your training history.
                 </Text>
               </View>
             </View>
           </View>
-        </RiseIn>
-
-        <RiseIn delay={360}>
-          <Pressable onPress={onSignOut} style={styles.signOutRow}>
-            <LogOut size={15} color={colors.destructive} />
+        </RiseIn>}
+      </ScrollView>
+      <Modal visible={confirmExit} transparent animationType="fade" onRequestClose={()=>setConfirmExit(false)}>
+        <View style={styles.centerBackdrop}><View style={styles.centerCard}>
+          <Text style={styles.centerTitle}>Sign out of IronLog?</Text>
+          <Text style={styles.centerBody}>{email}</Text>
+          <Pressable style={styles.signOutRow} onPress={()=>{setConfirmExit(false);onSignOut()}}>
             <Text style={styles.signOutText}>Sign out</Text>
           </Pressable>
-          <Text style={styles.version}>IronLog native · v1.0.0</Text>
-        </RiseIn>
-      </ScrollView>
-
+          <Pressable style={styles.centerGhost} onPress={()=>setConfirmExit(false)}><Text style={styles.rowTitle}>Cancel</Text></Pressable>
+        </View></View>
+      </Modal>
       {/* Profile photo actions */}
-      <Modal visible={photoSheetOpen} transparent animationType="fade">
+      <Modal onRequestClose={()=>setPhotoSheetOpen(false)} visible={photoSheetOpen} transparent animationType="fade">
         <Pressable style={styles.centerBackdrop} onPress={() => setPhotoSheetOpen(false)}>
           <View style={styles.centerCard}>
             <Text style={styles.photoTitle}>Profile photo</Text>
@@ -479,7 +543,7 @@ export function SettingsScreen({
         </Pressable>
       </Modal>
 
-      <Modal visible={!!importPreview} transparent animationType="fade">
+      <Modal onRequestClose={()=>{if(!importing)setImportPreview(null)}} visible={!!importPreview} transparent animationType="fade">
         <View style={styles.centerBackdrop}>
           <View style={styles.centerCard}>
             <Text style={styles.centerTitle}>Import these workouts?</Text>
@@ -506,13 +570,8 @@ export function SettingsScreen({
 const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   scroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40 },
-  title: {fontFamily:"Sprint",
-    color: colors.foreground,
-    fontSize: 36,
-    
-    letterSpacing: -0.5,
-    marginTop: 20,
-  },
+  title: { flex:1,fontFamily:"Strong",color:colors.foreground,fontSize:29,letterSpacing:-0.7 },
+  control: {width:46,height:46,borderRadius:23,alignItems:"center",justifyContent:"center",backgroundColor:colors.card},
   accountCard: {
     flexDirection: "row",
     alignItems: "center",

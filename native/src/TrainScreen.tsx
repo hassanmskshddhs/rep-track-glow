@@ -25,7 +25,7 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Session } from "@supabase/supabase-js";
 import * as Haptics from "expo-haptics";
-import { ArrowRight, ChevronRight, Utensils, Plus, Sparkles, Trash2 } from "lucide-react-native";
+import { ArrowRight, Plus, Sparkles, Trash2 } from "lucide-react-native";
 import { AnimatedPressable, colors, haptic, PrimaryButton, RiseIn, Wordmark } from "./ui";
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
@@ -48,14 +48,14 @@ function muscleLine(day: CustomDay): string {
 
 export function TrainScreen({
   session,
-  onProfile,onBrowse,onFuel,
+  onProfile,onBrowse,
   onOpenDay,
   onOpenCoach,
   onNewSplit,
   onEditSplit,
 }: {
   session: Session;
-  onProfile:()=>void;onBrowse:()=>void;onFuel:()=>void;
+  onProfile:()=>void;onBrowse:()=>void;
   onOpenDay: (day: CustomDay) => void;
   onOpenCoach: () => void;
   onNewSplit: () => void;
@@ -163,18 +163,11 @@ export function TrainScreen({
 
   const [expanded,expand]=useState(false);
   const [goals,setGoals]=useState<{id:string;items:Targets}|null>(null);
-  const [protein,showProtein]=useState("");
+
   const id=next?.id;
   useEffect(()=>{
     let live=true;
     if(id) AsyncStorage.getItem(targetKey(userId,id)).then(parseTargets).then(items=>{if(live)setGoals({id,items});}).catch(()=>{});
-    const date=new Date();
-    const ds=[date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
-    Promise.all(["ironlog_macro_targets","ironlog_food_logs"].map(key=>AsyncStorage.getItem(key+":"+userId))).then(([t,l])=>{
-      const target=JSON.parse(t??"{}").protein;
-      const amount=(JSON.parse(l??"{}")[ds]??[]).reduce((sum:number,x:{protein:number})=>sum+x.protein,0);
-      if(live&&target)showProtein(Math.round(amount)+" / "+target+" g");
-    }).catch(()=>{});
     return ()=>{live=false;};
   },[userId,id]);
   const [photo,setPhoto]=useState<string|null>(null);
@@ -229,10 +222,6 @@ export function TrainScreen({
             <Text style={{color:colors.brand,fontFamily:"Strong",fontSize:16}}>{exerciseList(next).length>3?expanded?"Show less":"View all "+exerciseList(next).length:"Edit routine"}</Text>
           </Pressable>
         </>:<PrimaryButton label="Create a routine" onPress={onNewSplit}/>}
-        <Pressable onPress={onFuel} style={{flexDirection:"row",alignItems:"center",paddingVertical:17,borderTopWidth:1,borderColor:colors.border,gap:10}}>
-          <Utensils size={19} color={colors.foreground}/><Text style={{fontFamily:"Sprint",color:colors.foreground,fontSize:22,flex:1}}>Nutrition</Text>
-          <Text style={{fontFamily:"Body",fontSize:16,color:colors.foreground}}>{protein||"Open diary"}</Text><ChevronRight size={18} color={colors.mutedForeground}/>
-        </Pressable>
         <Pressable style={{paddingVertical:12}} onPress={onBrowse}><Text style={{fontFamily:"Strong",fontSize:16,color:colors.brand}}>+ Quick workout</Text></Pressable>
         <RiseIn delay={200} style={{ marginTop: 26 }}>
           <View style={styles.sectionHeader}>
